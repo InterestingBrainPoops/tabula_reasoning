@@ -619,3 +619,14 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - `-nf` floor off; `-z1` weight 1.0; `-tok` per-token push; `-plain` the first spec.
   - `C-s-s0` v5 level list; `A-s-s0` control.
   - Seven runs together is the planned per-Spark load, so this also gives the timing for the rollout budget.
+
+### 2026-12-07 03:43Z: Plan change: phase 2 on otachi alone with a rollout budget; 13-run timing job queued
+- Owner decisions (messages about 03:40Z):
+  - Do not wait for or queue behind knifehead. Run phase 2 on otachi only, stopped by a rollout budget; it may take longer than 9 hours.
+  - First a timing run with all 13 phase-2 runs together.
+  - Cancel nothing that is queued.
+- Why one machine is acceptable: runs stop on a rollout budget and their schedules follow rollouts, so sharing the GPU changes how long the job takes, not what each run trains on. Queueing on knifehead is not possible without an allocation, and `owner_acquire` is refused while another rental is active.
+- Timing job `79d59185-03a8-4210-aab3-5704c6698655` queued on otachi behind fad2f673 and 2670361a. Same bundle (commit aa280a2, file `16122bac…`). Args: `--preflight --preflight-minutes 10 --runs A:s:0,A:m:0,B:s:0,B:s:1,B:s:2,B:m:0,B:m:1,B:m:2,C:s:0,C:s:1,C:m:0,C:m:1,D:nt:0 --rollout-budget 60000000`, timeout 1,800 s.
+  - Caveat for reading it: 7.5 minutes of RL covers only the first levels, where prompts are short. Preflight 2 (seven runs, 30 minutes) gives later-stage step times to compare.
+- Open: one job with all 13, or two jobs back to back (B and A first, then C and D). To be settled from the timing numbers.
+- Job fad2f673 at 03:43Z: still running, 81%; top levels B 1, w4 2, w16 2, sat 3, satnf 2, F0 3. Not read further.
