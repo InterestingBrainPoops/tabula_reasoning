@@ -915,3 +915,12 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - From the owner: job 1 is safe. The server will restart only after job 1 completes; new starts are held until then.
 - So the job 2 swap cannot happen before job 1 ends (about 01:30–03:30Z on 8 December). Plan: once job 1 has finished and submissions reopen, submit job 2 v2 (bundle `ff2b2e2b…`, commit d81f130, same args) and then stop the old job 2 (`4414424d`). If the old one has already started by then, the swap costs the minutes it ran.
 - No retries before then. A wake-up timer is set for about 01:45Z; the 25-minute retry timer started earlier is void.
+
+### 2026-12-07 09:33Z: Wake-up timer killed (low memory); job 1 status; swap retried and still refused
+- Claude Code stopped the 01:45Z wake-up timer because the laptop was critically low on memory. Not restarted (harness rule: only when asked). The owner was told.
+- One status read while awake. Job 1 at 09:30:21Z on its clock (2 h 21 min in), all eight runs training, 9,931 rollouts a second in total:
+  - A-s: level 9 on the v5 list, 0% of it covered, 17.98M rollouts. A-m: level 7, 27% covered, 2 stuck, 17.70M.
+  - B-s seeds 0 / 1 / 2: all on level 13 (one-digit multiplication in the add-first order), covered 96% / 99% / 32%; 9.39M / 9.86M / 9.98M rollouts; 0 stuck.
+  - B-m seeds 0 / 1 / 2: all on level 13, covered 96% / 87% / 39%; 7.14M / 7.02M / 7.24M rollouts; 0 stuck.
+  - Level 13 being open means levels 0–12 were each either mastered or stall-opened: the five one-digit ± levels, B1–B6, and both two-digit ± levels. Which of the two it was, and the greedy accuracy on them, is only in the job's files (curriculum-R.jsonl, leveleval-R.jsonl) and will be read at the end. This is the tracker's view, not a direct measurement.
+- `serverUpdate` showed as null on job 1's status, so I retried the job 2 v2 submission: refused again with the same `server_update` message. Old job 2 (`4414424d`) left queued.
