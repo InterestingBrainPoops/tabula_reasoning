@@ -315,6 +315,7 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - No intervention.
 
 ### 2026-12-06 11:54Z: Main job check (11:16–11:31Z); L7 is a wall for s and m; timer re-armed (bqofl2ohh)
+- **Superseded (2026-12-07):** the "one forward pass" carry hypothesis in this entry is wrong. See findings 7, 8 and 15 of the next-run brief and the 2026-12-07 review entry: level-7 accuracy is the one-digit share of that level, and unlocks fired on a two-step average.
 - Levels are unchanged. Steps: xs 27.3k L7 r0.52 | s 25.3k L7 r0.61 | m 20.7k L7 r0.67 | l 3,176 L2 r0.62, think 109 | nt 20.8k L5 r0.64 | lk 969 L2 r0.64–0.69, think 236–248.
 - **L7 (a+-b 2d small, bound 99) is a wall.** From the job log:
   - **m on L7 since about step 5.3k: about 15.4k steps.**
@@ -505,3 +506,13 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - Smoke test (ARITH_SMOKE, RTX 3050, 40 s each): plain v5 s, B-s-s1, A-s-s0, C-s-s0 all ran through final eval and wrote every file. Scratchpad `smk6/`.
 - Risk noted: arm F0 (v5 + skip signal-free updates, no zero-variance term) can deadlock if every group becomes all-right or all-wrong, since nothing then updates the model. That is the v4 collapse; in v5 the entropy-only updates broke it. Arms B–D have the zero-variance term.
 - Running now (background, RTX 3050): `tools/offset_eval.py` on the a230c6d5 s and m weights, then a 14-minute preflight of B:s:0 with `--rollout-budget 60000000`, then `tools/gate1.py`. Outputs: `results/phase0/offset_eval.{json,log}`, scratchpad `pfB_work/`, `pfB.log`.
+
+### 2026-12-07 02:56Z: Results page narrative corrected (a230c6d5 page)
+- `site/story.js`: new headline and lede; a "Learning signal" result block; level 7 described as the one-digit share (s 99% / 8%, m 96% / 5.5% by operand width); unlocks described as firing on a two-step average; "What this suggests" rewritten; algorithm line names DAPO and Dr. GRPO; emergence probe noted as undefined on one-operation problems; caveat that learning rate differed by size.
+- Check of finding 15 from metrics-R.jsonl and curriculum-R.jsonl, pass rate over the 200 steps before each unlock against the trigger average:
+  - "natural" at ≥ 0.75: m L4 0.46, nt L5 0.52, xs L7 0.56, s L4 0.62, s L5 0.63
+  - failsafe at 0.55–0.58: real 0.35 (nt L6) to 0.56 (s L3)
+  - exceptions where the average was fair: s L7 0.77, m L7 0.81, m L5 0.71
+- 11:54Z entry marked superseded.
+- Still to do on the page after the next run: unlock table with the 200-step pass rate, hero cards with signal metrics, fact tables, accuracy by answer length, rollout-split chart, rollouts and tokens as x axes.
+- Republished story.js only (publish_files, base 1796578115-df04).
