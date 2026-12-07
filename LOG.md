@@ -844,3 +844,8 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - `both25` got furthest: all of B1–B6 at 0.94–0.99 greedy in one seed and five of six in the other, within 4.4M rollouts. The launch config reached B4–B5 in one seed and B2 in the other.
   - Seed-to-seed spread is large (5 against 8 levels for the launch config), so two seeds do not rank the variants firmly.
 - Decision passed to the owner: launch with `both25`, launch as is, or hold.
+
+### 2026-12-07 07:02Z: otachi allocation renewed; preflight 4 weights deleted
+- `owner_renew` on `c5732654-341a-44e5-90e4-f7c15a8d8553` with hours = 36, at the owner's request. `hours` counts from the time of the call, not from the start of the allocation: `ends_at` moved from 1796663705 (2026-12-07 17:15Z) to 1796756514 (2026-12-08 18:41Z).
+- Job 8b3e6f62: its 6 final weights deleted from Grotto (all confirmed).
+- Launch decision still open: I asked the owner to choose between `both25`, the current config and holding; they wanted to clarify first.
