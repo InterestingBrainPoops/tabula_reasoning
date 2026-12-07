@@ -44,4 +44,56 @@ COMMON = dict(
     transcript_every=1200,   # seconds between per-level greedy transcripts
     eval_n=512,              # problems per eval-grid cell (final)
     eval_n_mid=128,
+    # ---- next-run brief (2026-12-06): every change sits behind a flag, and the defaults below are v5 behaviour
+    levels='v5',             # change 3: 'bridge' inserts B1-B6 before the 2-digit levels and requires a full-width operand
+    skip_signal_free=False,  # change 0: no optimizer step for a minibatch without policy-gradient tokens
+    sched='clock',           # change 0: 'rollouts' keys lr decay, scratch-entropy decay and entropy target to rollouts seen
+    rollout_budget=0,        # shared rollout budget (0 = none); the horizon of sched='rollouts' and a stop condition
+    vec_prompt=False,        # change 0: vectorised prompt build in generate (bit-identical tensors)
+    zv_mode='off',           # change 1: 'neg_only' | 'both': zero-variance groups get advantage -b / +(1-b)
+    zv_weight=0.25,
+    zv_b=(0.1, 0.5),         # clip range of the baseline b (running sampled pass rate of the problem's level)
+    sampler='level',         # change 2: 'variance' = per-problem / per-bucket frontier sampling
+    unlock='ema',            # change 4: 'coverage' = unlock on per-problem coverage, no forced unlock
+    ans_ent_scope='batch',   # change 5: 'level' = per-level entropy floor, never on mastered items | 'off'
+    loss_norm='token',       # change 6: 'segment' = separate token means for answer and scratch
+    scratch_weight=1.0,
+    fr_alpha=0.3, fr_eps=0.02, fr_split=(0.75, 0.10, 0.15),
+    fr_track_max=5000,       # levels with at most this many distinct problems are tracked per problem
+    fr_bucket_init=4000,     # generator draws used to find a bucketed level's strata
+    fr_stuck_visits=50,      # all-wrong visits in a row with the same top answer before a problem counts as stuck
+    fr_entry_n=2000,         # rollouts of the level-entry pass-rate test
+    fr_probe_cov=0.8,        # coverage at which the next level enters the probe share
+    fr_master_cov=0.95,      # coverage (and exhaustive greedy accuracy) for mastery of a tracked level
+    fr_confirm_every=50,     # steps between exhaustive greedy confirmations of one level
+    fr_bucket_min_rollouts=20_000,
+    fr_stall_rollouts=2_000_000,  # no coverage gain for this long logs a stall alarm (never advances)
+    gshare_every=25,         # steps between measurements of the zero-variance term's gradient-norm share
+    level_eval_every=3600,   # seconds between the 512-per-level and exhaustive greedy evaluations
+    level_eval_n=512,
 )
+
+# Arms of the 2026-12-07 run. Sizes come from RUNS; every arm uses one learning rate (owner decision).
+LR_ALL = 5.0e-4
+_FIX0 = dict(skip_signal_free=True, sched='rollouts', vec_prompt=True)
+_SIGNAL = dict(_FIX0, zv_mode='neg_only', sampler='variance', unlock='coverage', ans_ent_scope='level')
+ARMS = {
+    'A': dict(vec_prompt=True),                 # control: v5 algorithm and curriculum as run (plumbing fixes only)
+    'B': dict(_SIGNAL, levels='bridge'),        # signal fix: changes 0-5
+    'C': dict(_SIGNAL, levels='v5'),            # changes 0-2, 4, 5 with the v5 level list
+    'D': dict(_SIGNAL, levels='bridge'),        # size reference (run with nt)
+    'F0': dict(_FIX0),                          # phase 0: v5 plus change 0 only
+}
+
+
+def run_cfg(size, arm=None, **over):
+    """full config of one run. arm=None is the plain v5 run (as in job a230c6d5)."""
+    cfg = dict(COMMON, **RUNS[size])
+    if arm is not None:
+        cfg.update(ARMS[arm], lr=LR_ALL, budget=0)  # phases 0-2: no arm uses a scratchpad
+    cfg.update(over)
+    return cfg
+
+
+def run_tag(size, arm=None, seed=0):
+    return size if arm is None else f'{arm}-{size}-s{seed}'

@@ -9,6 +9,15 @@ PART = 8000
 
 
 def main():
+    import subprocess
+    try:  # record the commit the bundle was built from (the job container has no git)
+        commit = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        dirty = bool(subprocess.run(['git', 'status', '--porcelain', 'src'], cwd=ROOT, capture_output=True,
+                                    text=True).stdout.strip())
+    except Exception:
+        commit, dirty = '', False
+    with open(os.path.join(SRC, 'buildinfo.py'), 'wb') as f:
+        f.write(f"COMMIT = '{commit}{'+dirty' if dirty else ''}'\n".encode())
     files = sorted(glob.glob(os.path.join(SRC, '*.py')))
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode='w:gz', compresslevel=9) as tf:

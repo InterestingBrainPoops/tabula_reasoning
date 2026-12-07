@@ -107,7 +107,7 @@ def digit_runs(ids, dig_off):
 
 @torch.no_grad()
 def generate(model, prompts, budget, pos_off, dig_off, temperature=1.0, greedy=False,
-             max_ans=24, device=None, min_scratch=0, compact=True):
+             max_ans=24, device=None, min_scratch=0, compact=True, vec_prompt=False):
     """prompts: list of token lists (ending with <think>). Returns dict of CPU/GPU tensors:
     seq [B,S] (left-padded prompt + generated), states [B,G] for generated tokens,
     pos/dpos [B,S], valid [B,S], P (prompt width), gen [B,G]."""
@@ -125,12 +125,21 @@ def generate(model, prompts, budget, pos_off, dig_off, temperature=1.0, greedy=F
     dpos = torch.zeros((B, S), dtype=torch.long)
     valid = torch.zeros((B, S), dtype=torch.bool)
     plen = torch.tensor([len(p) for p in prompts])
-    for i, p in enumerate(prompts):
-        pad = P - len(p)
-        seq[i, pad:P] = torch.tensor(p)
-        pos[i, pad:P] = torch.arange(len(p)) + int(pos_off[i])
-        dpos[i, pad:P] = torch.tensor(digit_runs(p, int(dig_off[i])))
-        valid[i, pad:P] = True
+    if vec_prompt:  # one tensor() call per field; same tensors as the per-row loop below
+        pads = [P - len(p) for p in prompts]
+        pad_t = torch.tensor(pads)[:, None]
+        ar = torch.arange(P)[None]
+        seq[:, :P] = torch.tensor([[PAD] * d + list(p) for d, p in zip(pads, prompts)])
+        valid[:, :P] = ar >= pad_t
+        pos[:, :P] = ((ar - pad_t) + torch.as_tensor(pos_off, dtype=torch.long)[:, None]) * valid[:, :P]
+        dpos[:, :P] = torch.tensor([[0] * d + digit_runs(p, int(o)) for d, p, o in zip(pads, prompts, dig_off)])
+    else:
+        for i, p in enumerate(prompts):
+            pad = P - len(p)
+            seq[i, pad:P] = torch.tensor(p)
+            pos[i, pad:P] = torch.arange(len(p)) + int(pos_off[i])
+            dpos[i, pad:P] = torch.tensor(digit_runs(p, int(dig_off[i])))
+            valid[i, pad:P] = True
     seq, pos, dpos, valid = seq.to(device), pos.to(device), dpos.to(device), valid.to(device)
     pos_off_t = torch.as_tensor(pos_off, device=device)
     dig_off_t = torch.as_tensor(dig_off, device=device)
