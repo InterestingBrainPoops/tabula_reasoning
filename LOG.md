@@ -722,3 +722,7 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - **Decision:** arms B, C and D switch to `zv_sat='token'` (commit dd157a8). This is the config the gate can pass; preflight 3's two `tok` seeds test it with the new sampler weight. Launch bundle: commit dd157a8, 47,108 bytes, sha256 fb3dde77…, file id `a526b617-9dce-4c76-9c1e-be6f2aa1dca1`.
 - Local check of the launch config started at 04:22Z (RTX 3050, 45 minutes, `B:s:0:tok` at commit 60238fa = per-token push, add-first order, stall rule): scratchpad `pfB3_work/`.
 - Preflight 3 as queued spends five of its eight runs on the whole-answer form (B ×2, nf, af ×2). Left as queued, as instructed. Its `tok` ×2 and `toknf` runs are the ones that decide the launch.
+
+### 2026-12-07 04:27Z: Grotto cleanup of preflight weights
+- Job 2670361a: 42 .pt files deleted (8 final, 34 snapshots); all confirmed. Job fad2f673: none were left.
+- Both jobs now hold only env.json, grotto-metrics.json, plan.json, report.json and results.tar.gz (checked by re-listing, done by a subagent).
