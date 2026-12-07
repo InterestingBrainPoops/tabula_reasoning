@@ -107,6 +107,10 @@ VARIANTS = {
     'w16': dict(zv_sat=False, zv_weight=16.0),
     'tok': dict(zv_sat='token'),                 # saturation-aware push per token (job fad2f673's 'sat')
     'ans': dict(zv_sat='answer'),                # ... on the whole answer
+    # forgetting when a new level opens (local run of 2026-12-07 05:10Z): all-right groups get +(1-b) as well,
+    # so solved problems are reinforced; the second also raises the rehearsal share to 25%
+    'both': dict(zv_mode='both'),
+    'both25': dict(zv_mode='both', fr_split=(0.60, 0.25, 0.15)),
     'nf': dict(ans_ent_scope='off'),             # entropy floor off
     'toknf': dict(zv_sat='token', ans_ent_scope='off'),
     'var': dict(fr_weight='variance'),           # frontier weight as first specified

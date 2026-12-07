@@ -1,0 +1,39 @@
+{"step":0,"t":4.931768894195557,"rollouts":2048,"kind":"entry","level":0,"name":"copy 1-digit","rollouts_level":2048,"pass_rate":0.00732421875,"warn":true}
+{"step":22,"t":29.49958825111389,"rollouts":47104,"kind":"probe","level":1,"name":"a+b 1d no carry","coverage":0.8}
+{"step":24,"t":30.614777088165283,"rollouts":51200,"kind":"entry","level":1,"name":"a+b 1d no carry","rollouts_level":2112,"pass_rate":0.16193181818181818,"warn":false}
+{"step":60,"t":82.08207082748413,"rollouts":124928,"kind":"mastered","level":0,"name":"copy 1-digit","coverage":1.0,"rollouts_level":57360,"greedy":1.0}
+{"step":60,"t":82.08243417739868,"rollouts":124928,"kind":"open","level":1,"unlocked":1,"name":"a+b 1d no carry","forced":false}
+{"step":60,"t":82.08243417739868,"rollouts":124928,"kind":"probe","level":2,"name":"a+b 1d","coverage":0.8727272727272727}
+{"step":63,"t":86.94334864616394,"rollouts":131072,"kind":"entry","level":2,"name":"a+b 1d","rollouts_level":3168,"pass_rate":0.2152777777777778,"warn":false}
+{"step":187,"t":206.51779174804688,"rollouts":385024,"kind":"mastered","level":1,"name":"a+b 1d no carry","coverage":0.9636363636363636,"rollouts_level":98240,"greedy":0.9818181818181818}
+{"step":187,"t":206.51779174804688,"rollouts":385024,"kind":"open","level":2,"unlocked":2,"name":"a+b 1d","forced":false}
+{"step":195,"t":210.293274641037,"rollouts":401408,"kind":"probe","level":3,"name":"a-b 1d","coverage":0.8}
+{"step":198,"t":211.85719513893127,"rollouts":407552,"kind":"entry","level":3,"name":"a-b 1d","rollouts_level":2560,"pass_rate":0.061328125,"warn":false}
+{"step":591,"t":447.21937084198,"rollouts":1212416,"kind":"mastered","level":2,"name":"a+b 1d","coverage":1.0,"rollouts_level":465520,"greedy":0.95}
+{"step":591,"t":447.21937084198,"rollouts":1212416,"kind":"open","level":3,"unlocked":3,"name":"a-b 1d","forced":false}
+{"step":591,"t":447.21937084198,"rollouts":1212416,"kind":"probe","level":4,"name":"a+-b 1d","coverage":0.96}
+{"step":594,"t":450.1745367050171,"rollouts":1218560,"kind":"entry","level":4,"name":"a+-b 1d","rollouts_level":2528,"pass_rate":0.6356803797468354,"warn":false}
+{"step":691,"t":519.9132714271545,"rollouts":1417216,"kind":"mastered","level":3,"name":"a-b 1d","coverage":0.98,"rollouts_level":594864,"greedy":0.95}
+{"step":691,"t":519.9132714271545,"rollouts":1417216,"kind":"open","level":4,"unlocked":4,"name":"a+-b 1d","forced":false}
+{"step":691,"t":519.9132714271545,"rollouts":1417216,"kind":"probe","level":5,"name":"B1 copy 2-digit","coverage":0.985}
+{"step":694,"t":521.5782749652863,"rollouts":1423360,"kind":"entry","level":5,"name":"B1 copy 2-digit","rollouts_level":3520,"pass_rate":0.0,"warn":true}
+{"step":754,"t":554.4434812068939,"rollouts":1546240,"kind":"mastered","level":4,"name":"a+-b 1d","coverage":0.95,"rollouts_level":114240,"greedy":0.96}
+{"step":754,"t":554.4434812068939,"rollouts":1546240,"kind":"open","level":5,"unlocked":5,"name":"B1 copy 2-digit","forced":false}
+{"step":1058,"t":711.5033931732178,"rollouts":2168832,"kind":"probe","level":6,"name":"B2 2-digit identity","coverage":0.8333333333333334}
+{"step":1061,"t":713.3374073505402,"rollouts":2174976,"kind":"entry","level":6,"name":"B2 2-digit identity","rollouts_level":3072,"pass_rate":0.0400390625,"warn":false}
+{"step":1509,"t":976.9186217784882,"rollouts":3092480,"kind":"mastered","level":5,"name":"B1 copy 2-digit","coverage":0.9555555555555556,"rollouts_level":705088,"greedy":0.9666666666666667}
+{"step":1509,"t":976.9186217784882,"rollouts":3092480,"kind":"open","level":6,"unlocked":6,"name":"B2 2-digit identity","forced":false}
+{"step":1509,"t":976.9186217784882,"rollouts":3092480,"kind":"probe","level":7,"name":"B3 tens plus units","coverage":0.9629629629629629}
+{"step":1512,"t":978.6184978485107,"rollouts":3098624,"kind":"entry","level":7,"name":"B3 tens plus units","rollouts_level":2880,"pass_rate":0.215625,"warn":false}
+{"step":1559,"t":1006.0471103191376,"rollouts":3194880,"kind":"mastered","level":6,"name":"B2 2-digit identity","coverage":0.9925925925925926,"rollouts_level":422048,"greedy":0.9518518518518518}
+{"step":1559,"t":1006.0471103191376,"rollouts":3194880,"kind":"open","level":7,"unlocked":7,"name":"B3 tens plus units","forced":false}
+{"step":1559,"t":1006.0471103191376,"rollouts":3194880,"kind":"probe","level":8,"name":"B4 2d+-1d no carry","coverage":0.9814814814814815}
+{"step":1562,"t":1007.774108171463,"rollouts":3201024,"kind":"entry","level":8,"name":"B4 2d+-1d no carry","rollouts_level":3568,"pass_rate":0.04708520179372197,"warn":false}
+{"step":2505,"t":1672.4282925128937,"rollouts":5132288,"kind":"mastered","level":7,"name":"B3 tens plus units","coverage":1.0,"rollouts_level":102688,"greedy":0.9753086419753086}
+{"step":2505,"t":1672.4282925128937,"rollouts":5132288,"kind":"open","level":8,"unlocked":8,"name":"B4 2d+-1d no carry","forced":false}
+{"step":2505,"t":1672.4282925128937,"rollouts":5132288,"kind":"probe","level":9,"name":"B5 2d+-1d carry/borrow","coverage":0.9967078189300411}
+{"step":2508,"t":1674.1780180931091,"rollouts":5138432,"kind":"entry","level":9,"name":"B5 2d+-1d carry/borrow","rollouts_level":3200,"pass_rate":0.001875,"warn":true}
+{"step":2764,"t":1818.42240691185,"rollouts":5662720,"kind":"mastered","level":8,"name":"B4 2d+-1d no carry","coverage":0.9506172839506173,"rollouts_level":1367920,"greedy":0.9629629629629629}
+{"step":2764,"t":1818.42240691185,"rollouts":5662720,"kind":"open","level":9,"unlocked":9,"name":"B5 2d+-1d carry/borrow","forced":false}
+{"step":3453,"t":2227.5123147964478,"rollouts":7073792,"kind":"probe","level":10,"name":"B6 2d+-2d no carry","coverage":0.8}
+{"step":3457,"t":2229.8323214054108,"rollouts":7081984,"kind":"entry","level":10,"name":"B6 2d+-2d no carry","rollouts_level":2000,"pass_rate":0.0005,"warn":true}
