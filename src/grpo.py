@@ -553,10 +553,10 @@ def main():
                 ent_lvl[lv] = e_ / max(1, n_)
                 c_lvl[lv] = float(min(cfg['ans_ent_cmax'], max(cfg['ans_ent_cmin'],
                                   c_lvl[lv] * math.exp(cfg['ans_ent_lr'] * (ans_target - ent_lvl[lv]) / ans_target))))
+            low = {lv: ent_lvl[lv] < ans_target and fr.level_mean(lv) < 0.9 for lv in ent_lvl}
             for j, p in enumerate(problems):
                 lv = p['lvl']
-                on = ent_lvl[lv] < ans_target and fr.level_mean(lv) < 0.9 \
-                    and not (items[j] is not None and fr.ph[items[j]] > 0.9)
+                on = low[lv] and not (items[j] is not None and fr.ph[items[j]] > 0.9)
                 gate.append(c_lvl[lv] if on else 0.0)
             cent = torch.tensor(gate, device=dev)[:, None].expand(NP, G).reshape(-1)
         # rollouts trained on: every one with policy gradient, plus up to B/4 that only carry an entropy term

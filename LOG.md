@@ -3,6 +3,13 @@
 Chronological record (UTC). `STATUS.md` holds the short current state; this file holds everything.
 Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 
+**Where things are** (search for the heading text):
+- First run (job a230c6d5, v5): preflight and launch `04:49Z`–`06:09Z`; live checks `06:10Z`–`14:00Z`; results and website `17:40Z`–`17:28Z` (2026-12-06).
+- Speed work on the decoder (not used in any run): `08:45Z`–`09:32Z` (2026-12-06).
+- `Gotchas (running list)`: tool and platform quirks, kept up to date in one place.
+- Next run (brief of 2026-12-06): from `2026-12-07 02:52Z`. Entries marked **Superseded** have been overturned by later evidence.
+- Entries are in the order they were written. A few on 2026-12-06 carry timestamps a little out of order (see `09:10Z: Log timestamp correction`).
+
 ### 2026-12-06 04:49Z: Preflight job e5f58835 (14 min, runs xs,s,m,l,nt)
 - Results are in scratchpad `pf/x/` (results.tar.gz, extracted).
 - Findings:
@@ -62,6 +69,12 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - Laptop GPU timing drifts by up to 2× between runs (clocks and thermals). Interleave variants and take medians.
 - CUDA graphs, one per bucket, each get their own memory pool unless `pool=` is shared. At B=2048 on 6 GB this spilled into system memory and ran 6× slower. Fixed with `torch.cuda.graph_pool_handle()`. Even so, several B=2048 decoders resident at once still run out of memory on 6 GB.
 - `datetime.utcfromtimestamp` deprecation warnings in the plot scripts are harmless.
+- Windows only: `os.replace` onto a file another process has open fails with `PermissionError: [WinError 5]`. A local run died when run_sweep read status-R.json mid-replace. `atomic_json` now retries. Linux is unaffected.
+- The transfer helper's CLI mode fails on Windows (`os.getuid`). Use scratchpad `ft/dl.py` (downloads) and `ft/up.py` (uploads), which call `transfer_capability` directly.
+- `files_upload_text` caps a part at 8 KB and a job takes at most 7 input files. `files_create` plus the helper has no 8 KB cap, so build one part: `BUNDLE_PART=200000 python tools/bundle.py`.
+- RTX 5090 jobs are capped at 7,200 s and 64 MiB of output. The Sparks allow 86,400 s via `grotto-hub-vllm/run`.
+- A correct answer can carry extra zeros: answers are units digit first, so `3` then `0` parses as 3. Models use this freedom (see 2026-12-07 03:10Z), which inflates measured answer entropy.
+- `grotto_start` returns about 87 KB. Use `grotto_list_compute` to see machines.
 
 ### 2026-12-06 09:03Z: Speed work, continued: local results and the 5090 benchmark job
 - Fixed memory use: CUDA graph warm-up no longer snapshots the KV cache (`_mutables` excludes KV). Future columns stay masked through the restored `amask` and are overwritten before being read.
@@ -516,3 +529,39 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - 11:54Z entry marked superseded.
 - Still to do on the page after the next run: unlock table with the 200-step pass rate, hero cards with signal metrics, fact tables, accuracy by answer length, rollout-split chart, rollouts and tokens as x axes.
 - Republished story.js only (publish_files, base 1796578115-df04).
+
+### 2026-12-07 03:10Z: Local preflight of arm B (s) FAILED Gate 1; cause found
+- Run: RTX 3050, `run_sweep.py --preflight --preflight-minutes 14 --runs B:s:0 --rollout-budget 60000000`, commit 5973ef6. 1,983 steps, 4.06M rollouts in 11.4 min of RL (about 165 steps per minute; generation 0.19 s, update 0.14 s per step). Copies: `results/phase1/{metrics,curriculum,log}-B-s-s0.*`. An earlier attempt died at step 100 on the Windows `os.replace` error (fixed in 5973ef6).
+- `tools/gate1.py`, from minute 5: within-group variance 0.0011 (need 0.05); mixed share 0.9% (need 20%); coverage L0 1.00, L1 0.84, L2 0.46 (need 1.00); stuck problems up to 58 (need 0); B1 never reached. All-right 65%, all-wrong 34%.
+- What happened:
+  - L0 mastered at step 26 (coverage 1.0, greedy 1.0). L1 opened, reached 80% coverage at step 277, then stopped at 0.836 for the rest of the run. Stall alarm at 2.64M rollouts.
+  - From about step 300 the frontier pool was empty (`pool` = [0, 51, 77]): every item was either solved or all-wrong, so prompts went 40% rehearsal, 60% probe.
+  - Stuck problems answer with one of the operands or a neighbour: 2+6 → 6, 4+3 → 3, 9+9 → 9, 8+7 → 7.
+- **Why the zero-variance term did not unstick them: softmax saturation.** The gradient of log p for a token is proportional to (1 − p). A confidently wrong answer has p near 1, so the push vanishes exactly where it is needed.
+  - Steps with only zero-variance groups had gradient norm 0.013–0.07, against 0.8–15 on steps with mixed groups. KL and clip fraction were 0.
+  - In steps with both terms, the zero-variance term was 0.2–8% of the gradient norm on some, up to 26% on others (mean 0.21 over measured steps).
+  - Adam's second moment remembers the occasional large mixed-group step for tens of updates, which shrinks the tiny steps further.
+- Also seen: answer entropy rose and fell together on all three levels (0.1–0.48 nats), and reward dropped from 0.84 to 0.40 around step 200 on a step dominated by zero-variance groups (1,232 rollouts, KL 0.107). Pushing down sampled wrong answers on diffuse problems adds noise everywhere.
+- Next: preflight variants in parallel on the RTX 5090 (see the following entries): a larger `zv_weight`, and a saturation-aware form of the zero-variance push.
+
+### 2026-12-07 03:10Z: Finding: zero-padding freedom inflates answer entropy (present in a230c6d5 too)
+- While checking the preflight checkpoint, the full forward pass gave p(`<eos>` after the first digit) of 0.74–0.94 on level 0, yet every sampled answer was correct. Not a bug: I compared the sampler against full forward passes in bf16 and fp32 (scratchpad `entdiag2.py`) and they agree.
+- The cause: answers are written units digit first, so `3`, `0`, `<eos>` parses as 3. Extra zeros are free, and the models use them.
+  - Share of level-0 rollouts that stopped after one digit: preflight B 92%, a230c6d5 s 94%, a230c6d5 nt 53%.
+- Consequences:
+  - Measured answer entropy includes this harmless stop-or-pad choice (0.22 nats on that token in the preflight), so an entropy floor can sit "above target" with no exploration of the digits. This is part of why the v5 floor idled (finding 5 of the brief).
+  - A model that pads at random has not learned that answer length matters, which fits the too-few-digits errors at level 7.
+- Not changed: rejecting padded answers would change the reward definition, and masking them would change the decoding rule. Both are out of scope without the owner's approval. Flagged in the final message.
+
+### 2026-12-07 03:10Z: Phase 0, steps 3 and 4
+- Step 4, digit-offset eval (`tools/offset_eval.py`, `results/phase0/offset_eval.json`): a230c6d5 s and m weights, every problem of v5 levels 0–6, at each digit offset 0–23. Max minus min accuracy across offsets is 0.00 on every level for both runs. Accuracy does not vary by offset.
+- Step 3, supervised control: running locally in the background (`src/sup_control.py`, 10 minutes each at `dig_off_max` 24 and 1; logs `results/phase0/supcontrol-off{24,1}.log`).
+
+### 2026-12-07 03:10Z: Why the preflight ran on the laptop, and the move to the 5090
+- The owner asked why the preflight was not on the RTX 5090. There is no blocker. The 2-hour job cap only rules out the 9-hour arms; a 30-minute preflight fits. I ran the first one locally because it needed no upload or torch install and it was a first shakedown.
+- The 5090 container has no torch, so `run_sweep.py` will install it at start when missing (as `bench5090.py` did). Preflight variants will run there side by side.
+- Hardware seen at 02:50Z, all free: otachi `520360c9…` and knifehead `03df9968…` (GB10, 124 GB), RTX 5090 `768a1ef1…` (32 GB).
+- Phase 2 placement stays on the two Sparks (13 runs, 6 and 7), because each arm must stay on one machine and a 5090 job cannot run 9 hours.
+
+### 2026-12-07 03:10Z: Docs refreshed
+- `CLAUDE.md` rewritten for the current project state (two runs, working rules, repo map, Grotto facts for all three machines). `STATUS.md` rewritten as a short handoff; its old timeline is in this log and in git (`git show c277d1a:STATUS.md`). This log gained the index at the top and new gotchas.
