@@ -910,3 +910,8 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - Job 1 (`f3404393`) kept running after the drain began (its 08:30Z status line is later than the drain start).
   - Unknown: whether the update waits for job 1 to finish, and whether it will interrupt it.
 - To do when submissions reopen: submit job 2 v2 with the same args and the new bundle, then stop `4414424d`.
+
+### 2026-12-07 08:50Z: Grotto server update waits for job 1
+- From the owner: job 1 is safe. The server will restart only after job 1 completes; new starts are held until then.
+- So the job 2 swap cannot happen before job 1 ends (about 01:30–03:30Z on 8 December). Plan: once job 1 has finished and submissions reopen, submit job 2 v2 (bundle `ff2b2e2b…`, commit d81f130, same args) and then stop the old job 2 (`4414424d`). If the old one has already started by then, the swap costs the minutes it ran.
+- No retries before then. A wake-up timer is set for about 01:45Z; the 25-minute retry timer started earlier is void.
