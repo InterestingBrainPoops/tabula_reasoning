@@ -730,3 +730,20 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 ### 2026-12-07 04:31Z: Launch rule set by the owner
 - Launch phase 2 if **both** per-token seeds of preflight 3 (`B-s-s0-tok`, `B-s-s1-tok`) keep at least 90% of what they learned (retention ≥ 0.90) and have no more than two stuck problems. Otherwise bring the numbers and do not launch.
 - This replaces the 0.95 retention and zero-stuck thresholds of `tools/gate1.py` for the launch decision. I will read retention as the mean over the last tenth of the run and stuck as the maximum over the last tenth, as the script does, and report the other two checks alongside.
+
+### 2026-12-07 04:46Z: 13-run timing job (79d59185): two runs died at start; GPU is the limit; plan = two jobs back to back
+- `results/phase0/job-79d59185-timing/results.tar.gz` (sha256 8ed9f033…). Unpacked in scratchpad `t13_x/`. Its 24 .pt outputs are still on Grotto (to delete).
+- **Start-up failure:** `B-m-s1` and `D-nt-s0` exited with code 1 before step 0: `libgomp: Thread creation failed: Resource temporarily unavailable`. Thirteen processes each asked for one OpenMP thread per core (20). Seven and eight runs had started fine.
+  - Fix, commit dda0ed3: `run_sweep.py` sets `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and `OPENBLAS_NUM_THREADS` to 2 for every run, spaces spawns by one second, and starts a run once more if it exits non-zero within 300 s (`RESPAWN` in the job log, `respawned` in report.json).
+  - Checked locally in non-preflight mode with a rollout budget (`--deadline … --runs A:s:0,B:s:0,B:m:1 --rollout-budget 3000`, ARITH_SMOKE): all three exited 0, stopped on the budget, wrote final evals; scratchpad `smk11w/`.
+- **Throughput with 11 runs alive:** GPU utilisation mean 90% (max 96%). Rollouts per minute, last two thirds of a 7.5-minute run: A-s 0.152M, A-m 0.128M, B-s 0.058 / 0.116 / 0.060M, B-m 0.092 / 0.043M, C-s 0.058 / 0.065M, C-m 0.049 / 0.042M. Total 0.86M a minute.
+  - Caveat: this bundle (aa280a2) still had the whole-answer push in B and C, whose 24-digit answers make steps slow (update 1.2–2.1 s against 0.5 s for A). So the B and C rates here understate the launch config. Preflight 3 (eight runs, per-token) gives the better number.
+  - For comparison: six runs made 1.25M a minute in total (job fad2f673), seven made about 1.0M (job 2670361a, four of them slow whole-answer runs).
+- **Reading:** total throughput does not rise with more runs; the GPU is shared out. Running 13 at once gains nothing over running them in two groups.
+- **Plan for phase 2 (decided, as promised to the owner before launch):** two jobs back to back on otachi, each stopped by the rollout budget.
+  1. Job 1: `A:s:0,A:m:0,B:s:0,B:s:1,B:s:2,B:m:0,B:m:1,B:m:2` (the main comparison, 8 runs).
+  2. Job 2, queued behind it: `C:s:0,C:s:1,C:m:0,C:m:1,D:nt:0` (5 runs).
+  - Same total GPU time as one 13-run job, the main comparison arrives in about half the time, and a failure costs less.
+  - Rollout budget 60,000,000 per run, the horizon every preflight used for its schedules. At about 1.0–1.2M rollouts a minute for the machine, job 1 needs roughly 7–9 hours and job 2 roughly 6–9 hours (nt is the slow one).
+  - `--export-mib 60` so only final weights are exported.
+- Launch bundle is now commit dda0ed3: 47,548 bytes, sha256 ae271d7a…, file id `da61843d-f514-4cfa-8813-b41ebd984bf1` (replaces a526b617).
