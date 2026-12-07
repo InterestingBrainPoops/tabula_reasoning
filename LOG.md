@@ -815,3 +815,32 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - So the open question from the last entry is settled. Offset 0 is representative; greedy accuracy on old levels really is 0.63–0.88 at the end of these runs while the tracker lists them at 0.96–1.00 coverage.
 - Why the tracker lags: a solved problem is revisited only through the 10% rehearsal share. With about 2,200 solved problems that is one visit every 170 steps or so, and its estimate moves by 0.3 per visit.
 - Consequence for the launch rule: `ret` in the logs overstates what is kept once two-digit levels are open. For preflight 4 I will report both the tracker's retention and the exhaustive greedy accuracy on levels the run had mastered.
+
+### 2026-12-07 06:45Z: Preflight 4 results (job 8b3e6f62): launch config is borderline on the owner's rule; `both25` is ahead
+- Job exit 0, six runs exit 0, none respawned. `results/phase1/job-8b3e6f62/` (results.tar.gz sha256 24a48708…, verified; runstats.json). Unpacked in scratchpad `pf4_x/`. About 4.0–4.5M rollouts per run (0.09–0.10M a minute each with six sharing; GPU 95%).
+- Note: the session was interrupted and restarted between the download (06:18Z) and this entry; nothing was launched in between.
+- "Greedy on mastered levels" = exhaustive greedy accuracy at the end, pooled over the problems of every level the run had mastered. "Tracker" = `ret`, mean over the last tenth.
+
+| Run | Levels mastered | Tracker retention | Lowest | Stuck at end | Greedy on mastered levels |
+|---|---|---|---|---|---|
+| B-s-s0 (launch config) | 8 | 0.882 | 0.48 | 0 | 0.941 |
+| B-s-s1 (launch config) | 5 | 0.947 | 0.71 | 0 | 0.890 |
+| B-s-s0-both | 6 | 0.965 | 0.64 | 1 | 0.847 |
+| B-s-s1-both | 9 | 0.812 | 0.64 | 0 | 0.906 |
+| B-s-s0-both25 | 12 | 0.929 | 0.41 | 0 | 0.972 |
+| B-s-s1-both25 | 9 | 0.696 | 0.51 | 0 | 0.943 |
+
+- Greedy accuracy per level at the end (levels 0–10 of the add-first list: five one-digit levels, then B1–B6):
+  - launch s0: 0.90 0.95 0.92 0.88 0.90 | 0.93 0.97 0.99 0.94 0.76 0.02
+  - launch s1: 0.70 0.93 0.92 0.86 0.89 | 0.74 0.75 0.16 0.03 0.00 0.03
+  - both25 s0: 0.50 1.00 0.93 0.89 0.91 | 0.94 0.99 0.97 0.98 0.99 0.97
+  - both25 s1: 0.70 1.00 0.99 0.77 0.88 | 0.48 0.99 1.00 0.98 0.95 0.99
+- **Owner's rule (both seeds keep ≥ 90% and have ≤ 2 stuck):**
+  - Launch config: stuck passes (0, 0). Retention passes on one measure per seed and misses the other: s0 0.882 tracker / 0.941 greedy; s1 0.947 tracker / 0.890 greedy. Not a clean pass, so not launched.
+  - `both25`: passes on greedy in both seeds (0.972, 0.943) and fails on the tracker in one (0.929, 0.696).
+  - `both` (10% rehearsal): fails on either measure in one seed. Matches the local run.
+- Reading:
+  - The two measures disagree in both directions. The tracker lags on solved problems, and it also counts a problem as solved only at 90% sampled success, which is stricter than greedy. Greedy on mastered levels is the measure the brief's success criteria use.
+  - `both25` got furthest: all of B1–B6 at 0.94–0.99 greedy in one seed and five of six in the other, within 4.4M rollouts. The launch config reached B4–B5 in one seed and B2 in the other.
+  - Seed-to-seed spread is large (5 against 8 levels for the launch config), so two seeds do not rank the variants firmly.
+- Decision passed to the owner: launch with `both25`, launch as is, or hold.
