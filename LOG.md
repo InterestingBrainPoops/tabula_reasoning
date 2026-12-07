@@ -589,3 +589,33 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - `-satnf`: mixed 50%, variance 0.051, L1 coverage 0.76, 0 stuck.
   - `F0-s-s0`: mixed 0%, 4 stuck, already on L2 through the v5 unlock rule.
 - Not polling further. Results will be read with `tools/gate1.py` and `tools/runstats.py` after the job ends.
+
+### 2026-12-07 03:33Z: Owner decisions: strict answers, whole-answer saturation-aware push, retention check
+- From the owner's message at about 03:25Z (a review of my two open points):
+  - **Padded answers are rejected.** An answer counts only if it matches the canonical digits. Every arm, control included. Reasons given: padding is a reward-neutral slot that the entropy bonus and the new push can drain into; knowing when to stop is the skill that failed at two digits; masking alone would leave "zeros up to the 24-digit cap" as the only rewarded path after a stray zero.
+  - **Use the saturation-aware push**, even if weight 4 or 16 on the old form passes (97% mixed looks like noise). Apply it to the answer as a whole, since only the whole answer is known to be wrong.
+  - **Add a retention check** to the 30-minute read: problems once mastered stay mastered.
+  - Treat every entropy number so far as contaminated, including finding 14 of the brief. Run 1 cannot be re-scored: its logs keep parsed values only.
+  - The owner's reading of v5 plus change 0 collapsing to 0% mixed: the signal-free updates were what kept v5 alive, so change 0 is only safe next to a working change 1 (two-minute numbers so far).
+- Implemented in commit aa280a2:
+  - `canonical_answers` (default off = run 1). `parse_answer(ids, strict=True)` returns a padded answer as its written text, e.g. `'03'` or `'-0'`, so it never equals the value and still shows in transcripts. On in arms A, B, C, D, F0.
+  - `zv_sat='answer'`: for each rollout of an all-wrong group, loss = −b·log(1 − P), P = product of its answer-token probabilities; weight `zv_weight` / (number of such rollouts in the minibatch); no push once P has fallen by `clip_lo` (20%). Default in arms B, C, D. `'token'` keeps the per-token form used in job fad2f673.
+  - `Frontier.retention()`: share of tracked problems that were once solved (p̂ ≥ 0.9) and still are. Logged per step as `ret`, `n_once`. `tools/gate1.py` requires ≥ 0.95 over the last tenth of the run; for older logs it falls back to end coverage against best coverage per level.
+  - Variants now: `plain`, `w4`, `w16`, `tok`, `nf`, `z1`.
+- Smoke test (scratchpad `smk8/`): B, A, B-tok and plain v5 all ran to the final eval.
+
+### 2026-12-07 03:33Z: Gate 0 passes
+- Supervised control, size s, 10 minutes each on the RTX 3050, 2,048 problems per step, v5 levels 0–8 plus B1–B6 (`results/phase0/supcontrol-s-off{24,1}.json`):
+  - 24 digit offsets: 2,607 steps; every level ≥ 99% from step 800; final minimum 99.8% (a+-b 2d), all others 100%.
+  - 1 offset: 2,192 steps; every level ≥ 99% from step 400; final minimum 99.8%.
+- 24 offsets cost 2× the updates of 1 offset (evaluated every 100 steps), under the 3× limit. With the offset eval showing no variation, `dig_off_max` stays 24 in every arm.
+- So the representation learns two-digit answers easily under supervision. The wall is RL.
+
+### 2026-12-07 03:33Z: Preflight 2 queued on otachi (job 2670361a); knifehead and the 5090 are busy
+- `owner_acquire` on knifehead → `owner_device_busy`. `machines_list` at 03:32Z shows knifehead and the RTX 5090 busy with rentals that are not ours. Phase 2 needs both Sparks for 13 runs; if knifehead stays busy the plan has to change (flagged to the owner).
+- Bundle: commit aa280a2, 45,632 bytes, sha256 5ee72f09…, file id `16122bac-cb78-41fd-a4bf-491ee007256f`.
+- Job `2670361a-0b23-4b8a-8a4c-c3489dc176db`, queued behind fad2f673 on allocation c5732654. Args: `--preflight --preflight-minutes 32 --runs B:s:0,B:s:0:nf,B:s:0:z1,B:s:0:tok,B:s:0:plain,C:s:0,A:s:0 --rollout-budget 60000000`.
+  - `B-s-s0`: arm B as it now stands (strict answers, whole-answer push, weight 0.25).
+  - `-nf` floor off; `-z1` weight 1.0; `-tok` per-token push; `-plain` the first spec.
+  - `C-s-s0` v5 level list; `A-s-s0` control.
+  - Seven runs together is the planned per-Spark load, so this also gives the timing for the rollout budget.
