@@ -578,3 +578,14 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - `F0-s-s0`: v5 plus change 0 only (phase 0 step 1).
 - Smoke test of `sat` and `w16` locally before launch: both ran to the final eval (scratchpad `smk7/`).
 - Supervised control so far (local, 24 offsets): min accuracy over the 15 levels 0.998 at step 1,200 (220 s).
+
+### 2026-12-07 03:21Z: Job fad2f673 started cleanly; left to run
+- Started 03:17:05Z on otachi, six runs spawned, commit fca44b9 recorded in the plan. RL ends 03:46:35Z, deadline 03:49Z.
+- Start check only (two minutes in, about 0.3–0.5M rollouts each, about 100 steps per minute per run with six sharing the GPU):
+  - `B-s-s0`: mixed share 13%, within-group variance 0.027, 2 stuck.
+  - `-w4`: mixed 71%, variance 0.100, L1 coverage 0.80, 0 stuck.
+  - `-w16`: mixed 97%, variance 0.171, L1 coverage 0.29, 0 stuck.
+  - `-sat`: mixed 68%, variance 0.059, L1 coverage 0.69, 0 stuck.
+  - `-satnf`: mixed 50%, variance 0.051, L1 coverage 0.76, 0 stuck.
+  - `F0-s-s0`: mixed 0%, 4 stuck, already on L2 through the v5 unlock rule.
+- Not polling further. Results will be read with `tools/gate1.py` and `tools/runstats.py` after the job ends.
