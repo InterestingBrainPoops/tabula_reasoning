@@ -2,7 +2,8 @@
 python tools/gate1.py RESULTS_DIR [--run TAG] [--from-minute 5]      exit code 0 = pass, 1 = fail
 
 Measured from minute 5 on:  within-group variance >= 0.05, mixed share >= 20%, levels 0-2 at 100% coverage,
-no stuck problems, and a sampled entry pass rate on B1 of at least 5%."""
+no stuck problems, a sampled entry pass rate on B1 of at least 5%, and retention (owner, 2026-12-07): problems
+once solved stay solved, so a variant that only makes noise cannot pass."""
 import argparse, glob, json, os, sys
 
 ap = argparse.ArgumentParser()
@@ -25,12 +26,22 @@ for path in paths:
     mean = lambda k: sum(x[k] for x in late) / len(late)
     cov = late[-1]['cov']
     b1 = [e for e in ev if e.get('kind') == 'entry' and str(e.get('name', '')).startswith('B1')]
+    tail = late[-max(1, len(late) // 10):]
+    if 'ret' in late[-1]:  # share of tracked problems that were once solved and still are, over the last tenth
+        ret = sum(x['ret'] for x in tail) / len(tail)
+    else:                  # older logs: per level, coverage at the end against the best coverage it ever had
+        nl = max(len(x['cov']) for x in M)
+        best = [max((x['cov'][i] for x in M if len(x['cov']) > i), default=0) for i in range(nl)]
+        end = [sum(x['cov'][i] for x in tail if len(x['cov']) > i) / max(1, sum(1 for x in tail if len(x['cov']) > i)) for i in range(nl)]
+        r = [e / b for e, b in zip(end, best) if b >= 0.5]
+        ret = min(r) if r else 0.0
     checks = [
         ('within-group variance >= 0.05', mean('wgv'), mean('wgv') >= 0.05),
         ('mixed share >= 0.20', mean('g_mixed'), mean('g_mixed') >= 0.20),
         ('levels 0-2 at 100% coverage', min(cov[:3]) if len(cov) >= 3 else 0.0, len(cov) >= 3 and min(cov[:3]) >= 1.0),
         ('no stuck problems', max(x['stuck'] for x in late), max(x['stuck'] for x in late) == 0),
         ('B1 entry pass rate >= 0.05', b1[0]['pass_rate'] if b1 else None, bool(b1) and b1[0]['pass_rate'] >= 0.05),
+        ('retention >= 0.95', ret, ret >= 0.95),
     ]
     ok = all(c[2] for c in checks)
     bad |= not ok

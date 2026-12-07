@@ -28,6 +28,7 @@ class Frontier:
         self.res = []          # bucketed levels: {bucket key -> deque of fresh problems}
         self.key_of = {}       # item id -> bucket key (bucketed levels)
         self.late = []         # (level, bucket key) of strata found after init, in creation order
+        self.once = set()      # tracked items that have ever been solved (ph >= 0.9): the retention check
         brng = random.Random(977 + seed)
         self._brng = brng
         for li, spec in enumerate(levels):
@@ -109,6 +110,11 @@ class Frontier:
         tot = sum(self.nom[i] for i in ids)
         return sum(self.nom[i] * self.ph[i] for i in ids if self.visits[i]) / max(1e-9, tot)
 
+    def retention(self):
+        """share of tracked problems that were once solved (ph >= 0.9) and still are, and how many there are."""
+        n = len(self.once)
+        return (sum(1 for i in self.once if self.ph[i] >= 0.9) / n if n else 1.0), n
+
     def stuck(self):
         lim = self.cfg['fr_stuck_visits']
         st = [self.streak[i] for li in range(self.n) if self.tracked(li) for i in self.items[li]]
@@ -186,6 +192,8 @@ class Frontier:
             a = max(self.alpha, 1.0 / (self.visits[i] + 1))  # running mean over the first visits, then EMA
             self.ph[i] += a * (h / G - self.ph[i])
             self.visits[i] += 1
+            if self.ph[i] >= 0.9 and i not in self.key_of:
+                self.once.add(i)
             if h == 0:
                 self.streak[i] = self.streak[i] + 1 if top == self.last_top[i] else 1
                 self.last_top[i] = top
@@ -252,13 +260,14 @@ class Frontier:
     # ------------------------------------------------------------------ checkpointing
     def state(self):
         return dict(ph=self.ph, nom=self.nom, visits=self.visits, streak=self.streak, last_top=self.last_top,
-                    late=self.late, status=self.status, mastered=self.mastered, roll=self.roll, hit=self.hit,
+                    late=self.late, once=sorted(self.once), status=self.status, mastered=self.mastered, roll=self.roll, hit=self.hit,
                     rate=self.rate, entry=self.entry, best_cov=self.best_cov, gain_at=self.gain_at)
 
     def load(self, s):
         for li, k in s['late']:  # strata found after init, recreated in their original order
             if tuple(k) not in self.index[li]:
                 self._late(li, tuple(k) if not isinstance(k, tuple) else k)
+        self.once = set(s.get('once', []))
         if len(s['ph']) != len(self.ph):
             raise ValueError('frontier state does not match the level list')
         for k in ('ph', 'nom', 'visits', 'streak', 'last_top', 'status', 'mastered', 'roll', 'hit', 'rate',

@@ -37,10 +37,11 @@ Plan: `Arithmetic from scratch next-run handoff brief.md`. Branch `next-run-sign
 5. Download, extend `tools/extract.py` and the page as listed in the brief, republish, clean up Grotto.
 6. Phase 3 scratchpad pilot, only if phase 2 meets its success criteria.
 
-## Open points for the owner
-- Zero-padded answers count as correct (reward definition). Leave as is, or reject / mask them?
-- If a larger `zv_weight` does not pass Gate 1, the saturation-aware push is a change to the form of change 1, not just a tuning value.
-- Arm A follows the brief's later rules (5e-4, no scratchpad), so it is not identical to run 1's s and m.
+## Owner decisions, 2026-12-07 (03:25Z message)
+- Padded answers are rejected in every arm, control included (`canonical_answers`). Entropy numbers before this are contaminated, finding 14 of the brief included.
+- Change 1 uses the saturation-aware push, applied to the whole answer (`zv_sat='answer'`), even if a larger weight on the old form also passes.
+- Gate 1 gains a retention check: problems once solved must stay solved.
+- Arm A is therefore not a strict rerun of run 1 (5e-4, no scratchpad, strict answers).
 
 ## Paths
 - Scratchpad: `C:\Users\donut\AppData\Local\Temp\claude\s\928851040440\scratchpad` (`bench/.venv` torch venv, `ft/` transfer helpers, `main_x/` unpacked run-1 results, `pfB_work/` local preflight, `secs.py` render check). It can be cleared by a reboot.

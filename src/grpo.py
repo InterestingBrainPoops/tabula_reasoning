@@ -103,7 +103,7 @@ def scratch_str(ids):
     return ''.join(TOKENS[i] for i in ids)
 
 
-def run_eval(model, problems, budget, max_ans, batch=1024, keep_text=True, min_scratch=0, dig_off=0):
+def run_eval(model, problems, budget, max_ans, batch=1024, keep_text=True, min_scratch=0, dig_off=0, strict=False):
     """greedy eval. returns per-problem records."""
     model.eval()
     recs = []
@@ -115,7 +115,7 @@ def run_eval(model, problems, budget, max_ans, batch=1024, keep_text=True, min_s
         gen = out['gen'].tolist()
         st = out['states'].tolist()
         for p, g, s in zip(ch, gen, st):
-            scr, ans, ended = parse_answer(g)
+            scr, ans, ended = parse_answer(g, strict)
             inter = intermediates(p['tree'])
             pr = probe_score(scr, inter)
             r = dict(c=int(ans == p['value']), p=ans, v=p['value'], sl=len(scr), tr=int(5 in s),
@@ -147,7 +147,7 @@ def strata(recs, probs, multi_digit):
         d = by_len.setdefault(str(ans_len(r['v'])), [0, 0])
         d[0] += 1
         d[1] += r['c']
-        if r['p'] is not None:
+        if isinstance(r['p'], int):
             units += abs(r['p']) % 10 == abs(r['v']) % 10
             digs += len(str(abs(r['p']))) == len(str(abs(r['v'])))
         if multi_digit:
@@ -277,6 +277,7 @@ def main():
         level_probs.append(ps)
 
     budget = cfg['budget']
+    strict = cfg['canonical_answers']
     last_ckpt = last_snap = last_probe = last_tr = last_lev = now()
     mid_done = a.mid <= 0
     status = dict(run=R, phase='rl', step=step, top=cur.top)
@@ -297,7 +298,7 @@ def main():
         return cfg['lr']
 
     def ev_eval(probs, **kw):
-        return run_eval(model, probs, budget, cfg['max_ans'], min_scratch=cfg['min_scratch'], **kw)
+        return run_eval(model, probs, budget, cfg['max_ans'], min_scratch=cfg['min_scratch'], strict=strict, **kw)
 
     def do_probe(tag):
         nonlocal ood_acc
@@ -361,7 +362,7 @@ def main():
                 flat = [(name, p) for name, *_r, spec in grid for p in problems[name]]
                 flat.sort(key=lambda x: len(x[1]['expr']))  # less padding per batch
                 recs_all = run_eval(model, [p for _, p in flat], b, cfg['max_ans'], batch=2048,
-                                    min_scratch=cfg['min_scratch'])
+                                    min_scratch=cfg['min_scratch'], strict=strict)
                 by = {}
                 for (name, _), r in zip(flat, recs_all):
                     by.setdefault(name, []).append(r)
@@ -431,7 +432,7 @@ def main():
         rewards, scr_lens, ans_ok, truncs = [], [], [], []
         parsed = []
         for i, g in enumerate(gen):
-            scr, ans, ended = parse_answer(g)
+            scr, ans, ended = parse_answer(g, strict)
             pv = problems[i // G]['value']
             rewards.append(1.0 if ans == pv else 0.0)
             scr_lens.append(len(scr))
@@ -581,7 +582,13 @@ def main():
             # policy-gradient weight of every token: one mean per term (mixed groups | zero-variance groups)
             # and, with loss_norm == 'segment', per segment (answer | scratch) inside each minibatch
             Wtok = torch.zeros(states.shape, device=dev)
+            Wroll = torch.zeros(B, device=dev)  # zv_sat == 'answer': weight of each all-wrong rollout
+            sat_answer = cfg['zv_sat'] == 'answer'
+            negr = zvr & (adv < 0)
             for mb in mbs:
+                n_ = int(negr[mb].sum())
+                if n_:
+                    Wroll[mb] = cfg['zv_weight'] / n_
                 pm = pmask_all[mb]
                 Wm = torch.zeros(pm.shape, device=dev)
                 for is_zv in (False, True):
@@ -596,16 +603,26 @@ def main():
                             Wm[m_] = coef * sw / n_
                 Wtok[mb] = Wm
 
-            def pg_loss(ii, Lg, lp, W):
+            def pg_loss(ii, Lg, lp, W, Wr):
                 lm = pmask_all[ii, :Lg]
                 lpo = old[ii, :Lg]
                 ratio = torch.exp((lp - lpo).masked_fill(~lm, 0.0))
                 A = adv[ii][:, None]
                 pg = -torch.minimum(ratio * A, ratio.clamp(1 - cfg['clip_lo'], 1 + cfg['clip_hi']) * A)
-                if cfg['zv_sat']:
-                    # all-wrong groups: -b*log(1-p). The logit gradient is b*p, so a confident wrong answer
-                    # (p near 1) is pushed hardest; the plain form's gradient b*(1-p) vanishes there.
-                    # Same stop as the clip: no push once the token's probability has fallen by clip_lo.
+                if sat_answer:
+                    # all-wrong groups: -b*log(1-P), P = probability of the whole sampled answer. Only the whole
+                    # answer is known to be wrong. The push scales with P, so a confident wrong answer is pushed
+                    # hardest, and inside it the least certain token moves most. The plain form's push scales
+                    # with (1-p) and vanishes there. Stop as the clip does: once P has fallen by clip_lo.
+                    ng = negr[ii]
+                    am = amask_all[ii, :Lg] & lm
+                    la = lp.masked_fill(~am, 0.0).sum(1)
+                    lao = lpo.masked_fill(~am, 0.0).sum(1)
+                    sat = adv[ii] * torch.log1p(-la.exp().clamp(max=1 - 1e-6))
+                    live = (la - lao).detach() >= math.log(1 - cfg['clip_lo'])
+                    sat = torch.where(live, sat, sat.detach())
+                    return (pg.masked_fill(ng[:, None], 0.0) * W).sum() + (sat * Wr * ng).sum(), ratio, lm, lpo
+                if cfg['zv_sat']:  # 'token': the same form on each token separately
                     neg = (A < 0) & zvr[ii][:, None]
                     sat = A * torch.log1p(-lp.exp().clamp(max=1 - 1e-6))
                     live = ratio.detach() >= 1 - cfg['clip_lo']
@@ -617,7 +634,7 @@ def main():
                 opt.zero_grad(set_to_none=True)
                 for ii, Lg in micro_batches(mb):
                     lp, _ = lp_for(ii, Lg, False)
-                    l_, *_ = pg_loss(ii, Lg, lp, Wtok[ii, :Lg] * (zvr[ii] == sel)[:, None])
+                    l_, *_ = pg_loss(ii, Lg, lp, Wtok[ii, :Lg] * (zvr[ii] == sel)[:, None], Wroll[ii] * sel)
                     l_.backward()
                 return math.sqrt(sum(float((p_.grad ** 2).sum()) for p_ in model.parameters() if p_.grad is not None))
 
@@ -642,7 +659,7 @@ def main():
                     lp, ent = lp_for(ii, Lg, True)
                     am = amask_all[ii, :Lg]
                     sm = smask_all[ii, :Lg]
-                    pgs, ratio, lm, lpo = pg_loss(ii, Lg, lp, Wtok[ii, :Lg])
+                    pgs, ratio, lm, lpo = pg_loss(ii, Lg, lp, Wtok[ii, :Lg], Wroll[ii])
                     ent_a = ent.masked_fill(~am, 0.0)
                     ent_s = ent.masked_fill(~sm, 0.0)
                     loss = pgs - (cent[ii][:, None] * ent_a).sum() / nans - ent_coef * ent_s.sum() / nscr
@@ -687,6 +704,7 @@ def main():
         mean_r = sum(rewards) / B
         rew_hist.append(mean_r)
         n_stuck, max_streak = fr.stuck()
+        ret, n_once = fr.retention()
         g_n = [sum(1 for h in hits if lo_ <= h <= hi_) / NP for lo_, hi_ in ((1, G - 1), (G, G), (0, 0), (1, 4), (G - 4, G - 1))]
         rec = dict(step=step, t=round(now() - rl_start, 2), wall=now(), top=cur.top, reward=mean_r,
                    lr=lr, ent_coef=ent_coef, n_keep=n_keep, frac_keep=n_keep / B, n_extra=n_extra,
@@ -706,7 +724,7 @@ def main():
                    g_mixed=g_n[0], g_right=g_n[1], g_wrong=g_n[2], g_disc=g_n[3], g_polish=g_n[4],
                    lvlg={str(k): [v[0], round(v[1] / v[0], 5), v[2], v[3], v[4]] for k, v in lvl_g.items()},
                    n_zv=n_zv, zv_gshare=zv_gshare, mb=n_mb, mb_skip=n_skip,
-                   stuck=n_stuck, streak_max=max_streak,
+                   stuck=n_stuck, streak_max=max_streak, ret=round(ret, 4), n_once=n_once,
                    cov=[round(fr.coverage(i), 4) for i in range(min(NL, cur.top + 2))],
                    **stats)
         if pools is not None:
@@ -733,7 +751,7 @@ def main():
         step += 1
         tnow = now()
         write_status(dict(phase='rl', reward=sum(rew_hist[-20:]) / len(rew_hist[-20:]), think=rec['scratch'],
-                          rps=rec['rps'], wgv=rec['wgv'], mixed=g_n[0], stuck=n_stuck,
+                          rps=rec['rps'], wgv=rec['wgv'], mixed=g_n[0], stuck=n_stuck, ret=ret,
                           cov_top=fr.coverage(cur.top), prog=frac))
         if tnow - last_probe > cfg['probe_every']:
             do_probe('periodic')

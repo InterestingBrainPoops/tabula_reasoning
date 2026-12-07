@@ -53,8 +53,11 @@ COMMON = dict(
     zv_mode='off',           # change 1: 'neg_only' | 'both': zero-variance groups get advantage -b / +(1-b)
     zv_weight=0.25,
     zv_b=(0.1, 0.5),         # clip range of the baseline b (running sampled pass rate of the problem's level)
-    zv_sat=False,            # all-wrong groups: minimise -b*log(1-p) instead of b*log(p). Same direction per token,
-                             # but the push scales with p, not (1-p), so it does not vanish on confident wrong answers
+    zv_sat=False,            # all-wrong groups: minimise -b*log(1-p), whose push scales with p, not (1-p), so it does
+                             # not vanish on confident wrong answers. 'answer': p is the probability of the whole
+                             # sampled answer (only the whole answer is known to be wrong). 'token': per token.
+    canonical_answers=False,  # owner decision 2026-12-07: an answer counts only if it is the canonical digits
+                              # (no padding zeros, no negative zero). On in every arm; off reproduces run 1.
     sampler='level',         # change 2: 'variance' = per-problem / per-bucket frontier sampling
     unlock='ema',            # change 4: 'coverage' = unlock on per-problem coverage, no forced unlock
     ans_ent_scope='batch',   # change 5: 'level' = per-level entropy floor, never on mastered items | 'off'
@@ -77,10 +80,12 @@ COMMON = dict(
 
 # Arms of the 2026-12-07 run. Sizes come from RUNS; every arm uses one learning rate (owner decision).
 LR_ALL = 5.0e-4
-_FIX0 = dict(skip_signal_free=True, sched='rollouts', vec_prompt=True)
-_SIGNAL = dict(_FIX0, zv_mode='neg_only', sampler='variance', unlock='coverage', ans_ent_scope='level')
+_ALL = dict(vec_prompt=True, canonical_answers=True)
+_FIX0 = dict(_ALL, skip_signal_free=True, sched='rollouts')
+_SIGNAL = dict(_FIX0, zv_mode='neg_only', zv_sat='answer', sampler='variance', unlock='coverage',
+               ans_ent_scope='level')
 ARMS = {
-    'A': dict(vec_prompt=True),                 # control: v5 algorithm and curriculum as run (plumbing fixes only)
+    'A': dict(_ALL),                            # control: v5 algorithm and curriculum (plumbing fixes, strict answers)
     'B': dict(_SIGNAL, levels='bridge'),        # signal fix: changes 0-5
     'C': dict(_SIGNAL, levels='v5'),            # changes 0-2, 4, 5 with the v5 level list
     'D': dict(_SIGNAL, levels='bridge'),        # size reference (run with nt)
@@ -90,10 +95,15 @@ ARMS = {
 
 # Preflight variants of an arm (Gate 1 tuning), e.g. --runs B:s:0:sat
 VARIANTS = {
-    'w4': dict(zv_weight=4.0),
-    'w16': dict(zv_weight=16.0),
-    'sat': dict(zv_sat=True),
-    'satnf': dict(zv_sat=True, ans_ent_scope='off'),
+    'plain': dict(zv_sat=False),                 # change 1 as first specified: advantage -b, push ~ (1-p)
+    'w4': dict(zv_sat=False, zv_weight=4.0),
+    'w16': dict(zv_sat=False, zv_weight=16.0),
+    'tok': dict(zv_sat='token'),                 # saturation-aware push per token (job fad2f673's 'sat')
+    'nf': dict(ans_ent_scope='off'),             # entropy floor off
+    'z1': dict(zv_weight=1.0),
+    # job fad2f673 only (padded answers still counted there):
+    'sat': dict(zv_sat='token', canonical_answers=False),
+    'satnf': dict(zv_sat='token', ans_ent_scope='off', canonical_answers=False),
 }
 
 

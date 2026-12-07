@@ -1,0 +1,27 @@
+C:\Users\donut\AppData\Local\Temp\claude\s\928851040440\scratchpad\bench\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:307: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:84.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+C:\Users\donut\projects\reasoning_attempt\src\sup_control.py:100: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:837.)
+  hist.append(dict(step=step, t=time.time() - t0, loss=float(loss), acc=[round(x, 4) for x in acc]))
+step 100 t=18s loss=0.0378 min_acc=0.846 mean_acc=0.974
+step 200 t=35s loss=0.0127 min_acc=0.953 mean_acc=0.992
+step 300 t=55s loss=0.0050 min_acc=0.975 mean_acc=0.997
+step 400 t=77s loss=0.0025 min_acc=0.992 mean_acc=0.999
+step 500 t=106s loss=0.0014 min_acc=0.988 mean_acc=0.998
+step 600 t=135s loss=0.0015 min_acc=0.992 mean_acc=0.999
+step 700 t=159s loss=0.0027 min_acc=0.996 mean_acc=1.000
+step 800 t=181s loss=0.0011 min_acc=0.992 mean_acc=0.999
+step 900 t=206s loss=0.0039 min_acc=0.989 mean_acc=0.999
+step 1000 t=229s loss=0.0050 min_acc=0.996 mean_acc=0.999
+step 1100 t=251s loss=0.0002 min_acc=0.998 mean_acc=1.000
+step 1200 t=291s loss=0.0001 min_acc=0.998 mean_acc=1.000
+step 1300 t=329s loss=0.0028 min_acc=1.000 mean_acc=1.000
+step 1400 t=371s loss=0.0031 min_acc=0.992 mean_acc=0.999
+step 1500 t=406s loss=0.0005 min_acc=0.996 mean_acc=1.000
+step 1600 t=435s loss=0.0007 min_acc=0.980 mean_acc=0.998
+step 1700 t=457s loss=0.0001 min_acc=0.996 mean_acc=1.000
+step 1800 t=474s loss=0.0001 min_acc=1.000 mean_acc=1.000
+step 1900 t=493s loss=0.0021 min_acc=0.996 mean_acc=1.000
+step 2000 t=516s loss=0.0001 min_acc=1.000 mean_acc=1.000
+step 2100 t=547s loss=0.0000 min_acc=0.996 mean_acc=1.000
+FINAL {"size": "s", "dig_off_max": 1, "seed": 0, "steps": 2192, "minutes": 10.0, "batch": 2048, "first_step_all_99": 400, "final": {"copy 1-digit": 1.0, "a+b 1d no carry": 1.0, "a+b 1d": 1.0, "a-b 1d": 1.0, "a+-b 1d": 1.0, "a*b 1d": 1.0, "a+-*b 1d": 1.0, "a+-b 2d small": 1.0, "a+-b 2d": 0.998, "B1 copy 2-digit": 1.0, "B2 2-digit identity": 1.0, "B3 tens plus units": 1.0, "B4 2d+-1d no carry": 1.0, "B5 2d+-1d carry/borrow": 1.0, "B6 2d+-2d no carry": 1.0}, "gate0_pass": true, "device": "NVIDIA GeForce RTX 3050 6GB Laptop GPU"}

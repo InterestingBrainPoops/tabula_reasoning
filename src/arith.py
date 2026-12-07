@@ -486,8 +486,10 @@ def eval_grid():
 
 # ---------------------------------------------------------------- parsing & probes
 
-def parse_answer(ids):
-    """ids = generated token ids (after prompt). returns (scratch_ids, answer_int|None, ended)."""
+def parse_answer(ids, strict=False):
+    """ids = generated token ids (after prompt). returns (scratch_ids, answer_int|None, ended).
+    strict (owner decision, 2026-12-07): only the canonical digits count. A padded answer such as 3,0 (which
+    reads as 03) or a negative zero is returned as its written text, e.g. '03', so it never equals the value."""
     try:
         k = ids.index(ETHINK)
     except ValueError:
@@ -511,6 +513,8 @@ def parse_answer(ids):
     if not digits or not ended:
         return scratch, None, ended
     v = int(''.join(digits)[::-1])
+    if strict and ((len(digits) > 1 and digits[-1] == '0') or (neg and v == 0)):
+        return scratch, ('-' if neg else '') + ''.join(digits)[::-1], ended
     return scratch, (-v if neg else v), ended
 
 
@@ -548,7 +552,7 @@ def self_test(n=20000, seed=0):
             t2 = parse(p['expr'])
             assert evaluate(t2) == p['value'], (p['expr'], evaluate(t2), p['value'])
             ans = encode(num_str(p['value'])) + [EOS]
-            _, a, ended = parse_answer([ETHINK] + ans)
+            _, a, ended = parse_answer([ETHINK] + ans, strict=True)
             assert a == p['value'] and ended
     return True
 
