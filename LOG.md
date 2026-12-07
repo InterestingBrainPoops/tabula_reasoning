@@ -888,3 +888,13 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - The job kept the same id and boot id and completed with exit 0 after 305 s. Ticks 0–59 are exactly 5 s apart from 1796628710 to 1796629005, with no gap at the renewal, then `finished`.
 - Conclusion: renewing an owner allocation while a job runs extends the end time and leaves the job untouched. Not tested: a lease that would otherwise have ended during the job.
 - 5090 allocation returned (`rentals_return`, state cleaning). The otachi allocation and its two jobs were not touched.
+
+### 2026-12-07 08:34Z: Snapshot request: directly measured per-level accuracy is not readable mid-run
+- The owner asked for a snapshot with accuracy on every level measured directly.
+- Not available while job 1 runs. The hourly 512-per-level and exhaustive greedy evals are written to `leveleval-R.jsonl` and `exhaustive-R.jsonl.gz` in the job's work dir and reach us only inside `results.tar.gz` when the job ends: `artifacts_list` on the running job returns `[]`, and per-run output goes to `log-R.txt`, not the job log. Gap to close for future jobs: have `run_sweep.py` print each run's latest level eval to the job log.
+- What the job log does give (tracker-based, status line at 08:30:07Z on the job's clock, 81 minutes in):
+  - A-s L7 (a+-b 2d small), 28% of it covered, 11.09M rollouts. A-m L7, 27%, 11.68M.
+  - B-s seeds 0 / 1 / 2: L9 (B5) 38%, L10 (B6) 82%, L9 (B5) 65%; 5.69M / 5.88M / 6.07M rollouts.
+  - B-m seeds 0 / 1 / 2: L11 (a+-b 2d small) 56%, L9 (B5) 41%, L9 (B5) 66%; 4.41M / 4.29M / 4.50M rollouts.
+  - Stuck problems 0 in every run. Job total 9,526 rollouts a second (0.57M a minute), down from 0.98M at the start as answers get longer.
+- Rates so far: B-s about 0.073M rollouts a minute (60M at about 21:00Z), B-m about 0.055M (60M at about 01:20Z on 8 December, before the 03:05Z end of RL).
