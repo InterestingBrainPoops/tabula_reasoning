@@ -1,0 +1,137 @@
+{
+ "group": 16,
+ "levels": [
+  "B1 copy 2-digit",
+  "B2 2-digit identity",
+  "B3 tens plus units",
+  "B4 2d+-1d no carry",
+  "B5 2d+-1d carry/borrow",
+  "B6 2d+-2d no carry"
+ ],
+ "runs": {
+  "s": [
+   {
+    "level": "B1 copy 2-digit",
+    "n": 90,
+    "sampled_pass": 0.0020833333333333333,
+    "sampled_pass_padding_allowed": 0.0020833333333333333,
+    "padded": 0.1111111111111111,
+    "mixed_groups": 0.011111111111111112,
+    "allwrong_groups": 0.9888888888888889,
+    "greedy": 0.0
+   },
+   {
+    "level": "B2 2-digit identity",
+    "n": 270,
+    "sampled_pass": 0.38819444444444445,
+    "sampled_pass_padding_allowed": 0.3888888888888889,
+    "padded": 0.03680555555555556,
+    "mixed_groups": 0.007407407407407408,
+    "allwrong_groups": 0.6111111111111112,
+    "greedy": 0.3888888888888889
+   },
+   {
+    "level": "B3 tens plus units",
+    "n": 162,
+    "sampled_pass": 0.43171296296296297,
+    "sampled_pass_padding_allowed": 0.43209876543209874,
+    "padded": 0.011574074074074073,
+    "mixed_groups": 0.006172839506172839,
+    "allwrong_groups": 0.5679012345679012,
+    "greedy": 0.43209876543209874
+   },
+   {
+    "level": "B4 2d+-1d no carry",
+    "n": 512,
+    "sampled_pass": 0.177490234375,
+    "sampled_pass_padding_allowed": 0.1776123046875,
+    "padded": 0.0361328125,
+    "mixed_groups": 0.00390625,
+    "allwrong_groups": 0.822265625,
+    "greedy": 0.177734375
+   },
+   {
+    "level": "B5 2d+-1d carry/borrow",
+    "n": 512,
+    "sampled_pass": 0.052734375,
+    "sampled_pass_padding_allowed": 0.052734375,
+    "padded": 0.0279541015625,
+    "mixed_groups": 0.0,
+    "allwrong_groups": 0.947265625,
+    "greedy": 0.052734375
+   },
+   {
+    "level": "B6 2d+-2d no carry",
+    "n": 512,
+    "sampled_pass": 0.0753173828125,
+    "sampled_pass_padding_allowed": 0.077880859375,
+    "padded": 0.018798828125,
+    "mixed_groups": 0.009765625,
+    "allwrong_groups": 0.919921875,
+    "greedy": 0.07421875
+   }
+  ],
+  "m": [
+   {
+    "level": "B1 copy 2-digit",
+    "n": 90,
+    "sampled_pass": 0.029166666666666667,
+    "sampled_pass_padding_allowed": 0.07569444444444444,
+    "padded": 0.4479166666666667,
+    "mixed_groups": 0.05555555555555555,
+    "allwrong_groups": 0.9333333333333333,
+    "greedy": 0.03333333333333333
+   },
+   {
+    "level": "B2 2-digit identity",
+    "n": 270,
+    "sampled_pass": 0.027546296296296298,
+    "sampled_pass_padding_allowed": 0.12222222222222222,
+    "padded": 0.6627314814814815,
+    "mixed_groups": 0.1,
+    "allwrong_groups": 0.9,
+    "greedy": 0.018518518518518517
+   },
+   {
+    "level": "B3 tens plus units",
+    "n": 162,
+    "sampled_pass": 0.03973765432098766,
+    "sampled_pass_padding_allowed": 0.1419753086419753,
+    "padded": 0.6701388888888888,
+    "mixed_groups": 0.1419753086419753,
+    "allwrong_groups": 0.8580246913580247,
+    "greedy": 0.024691358024691357
+   },
+   {
+    "level": "B4 2d+-1d no carry",
+    "n": 512,
+    "sampled_pass": 0.0364990234375,
+    "sampled_pass_padding_allowed": 0.0838623046875,
+    "padded": 0.5372314453125,
+    "mixed_groups": 0.068359375,
+    "allwrong_groups": 0.919921875,
+    "greedy": 0.03125
+   },
+   {
+    "level": "B5 2d+-1d carry/borrow",
+    "n": 512,
+    "sampled_pass": 0.0211181640625,
+    "sampled_pass_padding_allowed": 0.041015625,
+    "padded": 0.3472900390625,
+    "mixed_groups": 0.021484375,
+    "allwrong_groups": 0.962890625,
+    "greedy": 0.017578125
+   },
+   {
+    "level": "B6 2d+-2d no carry",
+    "n": 512,
+    "sampled_pass": 0.030029296875,
+    "sampled_pass_padding_allowed": 0.0501708984375,
+    "padded": 0.564453125,
+    "mixed_groups": 0.021484375,
+    "allwrong_groups": 0.95703125,
+    "greedy": 0.02734375
+   }
+  ]
+ }
+}

@@ -1,0 +1,608 @@
+{
+ "A-s-s0": {
+  "steps": 2960,
+  "minutes": 24.4,
+  "steps_per_min": 121.1,
+  "t_gen": 0.167,
+  "t_train": 0.268,
+  "rollouts_M": 7.256,
+  "top": 5,
+  "wgv": 0.001,
+  "mixed": 0.009,
+  "right": 0.53,
+  "wrong": 0.461,
+  "polish_of_mixed": 0.719,
+  "signal_free_steps": 0.527,
+  "mb_skipped": 0.0,
+  "stuck_max": 67,
+  "cov": [
+   1.0,
+   1.0,
+   0.55,
+   0.88,
+   0.715,
+   0.23,
+   0.0
+  ],
+  "zv_gshare": null,
+  "sigfree_stretches": 5,
+  "sigfree_entropy_drift": 0.0113,
+  "mem_gib": 0.72,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.007
+   ],
+   [
+    "unlock",
+    1,
+    14,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.03,
+    0.145
+   ],
+   [
+    "unlock",
+    2,
+    41,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.09,
+    0.367
+   ],
+   [
+    "unlock",
+    3,
+    1721,
+    null
+   ],
+   [
+    "entry",
+    3,
+    3.53,
+    0.078
+   ],
+   [
+    "unlock",
+    4,
+    2719,
+    null
+   ],
+   [
+    "entry",
+    4,
+    5.58,
+    0.585
+   ],
+   [
+    "unlock",
+    5,
+    2772,
+    null
+   ],
+   [
+    "entry",
+    5,
+    5.69,
+    0.0
+   ]
+  ]
+ },
+ "B-s-s0-nf": {
+  "steps": 1718,
+  "minutes": 24.4,
+  "steps_per_min": 70.3,
+  "t_gen": 0.345,
+  "t_train": 0.425,
+  "rollouts_M": 4.063,
+  "top": 1,
+  "wgv": 0.0045,
+  "mixed": 0.033,
+  "right": 0.628,
+  "wrong": 0.339,
+  "polish_of_mixed": 0.605,
+  "signal_free_steps": 0.671,
+  "mb_skipped": 0.0,
+  "stuck_max": 0,
+  "cov": [
+   1.0,
+   0.8364,
+   0.46
+  ],
+  "zv_gshare": 0.151,
+  "sigfree_stretches": 9,
+  "sigfree_entropy_drift": 0.0201,
+  "mem_gib": 1.06,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.006
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.07,
+    0.179
+   ],
+   [
+    "mastered",
+    0,
+    0.07,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.07,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.71,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.72,
+    0.437
+   ],
+   [
+    "stall",
+    1,
+    3.52,
+    null
+   ]
+  ]
+ },
+ "B-s-s0-plain": {
+  "steps": 2365,
+  "minutes": 24.4,
+  "steps_per_min": 96.7,
+  "t_gen": 0.168,
+  "t_train": 0.379,
+  "rollouts_M": 5.757,
+  "top": 2,
+  "wgv": 0.002,
+  "mixed": 0.016,
+  "right": 0.404,
+  "wrong": 0.58,
+  "polish_of_mixed": 0.647,
+  "signal_free_steps": 0.646,
+  "mb_skipped": 0.0,
+  "stuck_max": 28,
+  "cov": [
+   1.0,
+   0.9636,
+   0.64,
+   0.0
+  ],
+  "zv_gshare": 0.142,
+  "sigfree_stretches": 5,
+  "sigfree_entropy_drift": 0.0022,
+  "mem_gib": 1.04,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.006
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "mastered",
+    0,
+    0.06,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.06,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.06,
+    0.222
+   ],
+   [
+    "probe",
+    2,
+    0.53,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.54,
+    0.476
+   ],
+   [
+    "mastered",
+    1,
+    0.87,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.87,
+    null
+   ],
+   [
+    "stall",
+    2,
+    3.97,
+    null
+   ]
+  ]
+ },
+ "B-s-s0-tok": {
+  "steps": 1264,
+  "minutes": 24.4,
+  "steps_per_min": 51.7,
+  "t_gen": 0.335,
+  "t_train": 0.731,
+  "rollouts_M": 3.133,
+  "top": 3,
+  "wgv": 0.0669,
+  "mixed": 0.471,
+  "right": 0.326,
+  "wrong": 0.203,
+  "polish_of_mixed": 0.552,
+  "signal_free_steps": 0.002,
+  "mb_skipped": 0.0,
+  "stuck_max": 1,
+  "cov": [
+   1.0,
+   0.9818,
+   1.0,
+   0.64,
+   0.0
+  ],
+  "zv_gshare": 0.179,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.07,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.007
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.06,
+    0.129
+   ],
+   [
+    "mastered",
+    0,
+    0.11,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.11,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.45,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.46,
+    0.483
+   ],
+   [
+    "mastered",
+    1,
+    1.03,
+    null
+   ],
+   [
+    "open",
+    2,
+    1.03,
+    null
+   ],
+   [
+    "probe",
+    3,
+    1.03,
+    null
+   ],
+   [
+    "entry",
+    3,
+    1.04,
+    0.12
+   ],
+   [
+    "mastered",
+    2,
+    1.27,
+    null
+   ],
+   [
+    "open",
+    3,
+    1.27,
+    null
+   ]
+  ]
+ },
+ "B-s-s0-z1": {
+  "steps": 1458,
+  "minutes": 24.4,
+  "steps_per_min": 59.6,
+  "t_gen": 0.357,
+  "t_train": 0.554,
+  "rollouts_M": 3.486,
+  "top": 1,
+  "wgv": 0.0068,
+  "mixed": 0.05,
+  "right": 0.618,
+  "wrong": 0.332,
+  "polish_of_mixed": 0.554,
+  "signal_free_steps": 0.555,
+  "mb_skipped": 0.0,
+  "stuck_max": 1,
+  "cov": [
+   1.0,
+   0.8545,
+   0.47
+  ],
+  "zv_gshare": 0.234,
+  "sigfree_stretches": 4,
+  "sigfree_entropy_drift": 0.073,
+  "mem_gib": 1.1,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.014
+   ],
+   [
+    "probe",
+    1,
+    0.06,
+    null
+   ],
+   [
+    "mastered",
+    0,
+    0.06,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.06,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.06,
+    0.27
+   ],
+   [
+    "probe",
+    2,
+    0.66,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.67,
+    0.359
+   ],
+   [
+    "stall",
+    1,
+    2.89,
+    null
+   ]
+  ]
+ },
+ "B-s-s0": {
+  "steps": 1211,
+  "minutes": 24.4,
+  "steps_per_min": 49.5,
+  "t_gen": 0.438,
+  "t_train": 0.675,
+  "rollouts_M": 3.025,
+  "top": 2,
+  "wgv": 0.0137,
+  "mixed": 0.097,
+  "right": 0.41,
+  "wrong": 0.493,
+  "polish_of_mixed": 0.564,
+  "signal_free_steps": 0.374,
+  "mb_skipped": 0.0,
+  "stuck_max": 1,
+  "cov": [
+   1.0,
+   1.0,
+   0.61,
+   0.0
+  ],
+  "zv_gshare": 0.113,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.06,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.009
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.06,
+    0.16
+   ],
+   [
+    "mastered",
+    0,
+    0.07,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.07,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.58,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.6,
+    0.316
+   ],
+   [
+    "mastered",
+    1,
+    0.87,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.87,
+    null
+   ]
+  ]
+ },
+ "C-s-s0": {
+  "steps": 1396,
+  "minutes": 24.4,
+  "steps_per_min": 57.1,
+  "t_gen": 0.398,
+  "t_train": 0.57,
+  "rollouts_M": 3.381,
+  "top": 1,
+  "wgv": 0.0043,
+  "mixed": 0.032,
+  "right": 0.601,
+  "wrong": 0.367,
+  "polish_of_mixed": 0.645,
+  "signal_free_steps": 0.577,
+  "mb_skipped": 0.0,
+  "stuck_max": 1,
+  "cov": [
+   1.0,
+   0.8,
+   0.44
+  ],
+  "zv_gshare": 0.13,
+  "sigfree_stretches": 5,
+  "sigfree_entropy_drift": 0.1637,
+  "mem_gib": 1.06,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.008
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.07,
+    0.129
+   ],
+   [
+    "mastered",
+    0,
+    0.07,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.07,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.85,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.86,
+    0.471
+   ],
+   [
+    "stall",
+    1,
+    2.85,
+    null
+   ]
+  ]
+ }
+}

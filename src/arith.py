@@ -249,6 +249,46 @@ def gen_deep(rng, d, maxd):
     return ('-', b, s)
 
 
+def leaves(t, acc=None):
+    """operand values, left to right."""
+    if acc is None:
+        acc = []
+    if isinstance(t, int):
+        acc.append(t)
+    else:
+        leaves(t[1], acc)
+        leaves(t[2], acc)
+    return acc
+
+
+def problem_of(t):
+    s = render(t)
+    return dict(expr=s, value=evaluate(t), tree=t, nops=n_ops(t), depth=paren_depth(s))
+
+
+def has_carry(a, b):
+    """a+b (both >= 0) needs a carry in some column."""
+    c = 0
+    while a or b:
+        c = 1 if a % 10 + b % 10 + c >= 10 else 0
+        if c:
+            return True
+        a //= 10
+        b //= 10
+    return False
+
+
+def has_borrow(a, b):
+    """|a-b| (both >= 0) needs a borrow in some column (larger minus smaller)."""
+    x, y = max(a, b), min(a, b)
+    while y:
+        if x % 10 < y % 10:
+            return True
+        x //= 10
+        y //= 10
+    return False
+
+
 def max_abs_intermediate(t):
     vals = intermediates(t)
     return max([abs(v) for v in vals] + [abs(evaluate(t))])
@@ -257,6 +297,8 @@ def max_abs_intermediate(t):
 def make_problem(rng, spec):
     """spec: dict(ops=(lo,hi), digits=int, opset=str, nested=prob, depth=(lo,hi)|None,
     exact=bool, bound=int). Returns dict(expr, value, tree, inter)."""
+    if spec.get('enum'):
+        return dict(rng.choice(enum_problems(spec['enum'])))
     lo, hi = spec['ops']
     bound = spec.get('bound', 10 ** 6)
     depth = spec.get('depth')
@@ -277,6 +319,8 @@ def make_problem(rng, spec):
             continue
         if max_abs_intermediate(t) > bound:
             continue
+        if spec.get('full') and max(len(str(abs(x))) for x in leaves(t)) < spec['digits']:
+            continue  # bridge list: at least one operand must have the full digit count
         s = render(t)
         if depth is not None and not (depth[0] <= paren_depth(s) <= depth[1]):
             continue
@@ -315,6 +359,117 @@ LEVELS = [
 ]
 
 
+LEVELS_V5 = LEVELS
+
+_ENUM = {}
+
+
+def enum_problems(name):
+    """enumerated bridge levels (change 3 of the next-run brief): every problem of the level, in a fixed order."""
+    if name in _ENUM:
+        return _ENUM[name]
+    two, one = range(10, 100), range(1, 10)
+    if name == 'b1':    # copy a two-digit number
+        ts = list(two)
+    elif name == 'b2':  # two-digit identity: x+0, 0+x, x-0
+        ts = [t for x in two for t in (('+', x, 0), ('+', 0, x), ('-', x, 0))]
+    elif name == 'b3':  # tens plus units: 10k+d, d+10k
+        ts = [t for k in one for d in one for t in (('+', 10 * k, d), ('+', d, 10 * k))]
+    elif name in ('b4', 'b5'):  # two-digit +- one-digit, without (b4) / with (b5) a carry or borrow, result 0..99
+        want = name == 'b5'
+        ts = []
+        for a in two:
+            for d in one:
+                if has_carry(a, d) == want and a + d <= 99:
+                    ts += [('+', a, d), ('+', d, a)]
+                if has_borrow(a, d) == want:
+                    ts.append(('-', a, d))
+    elif name == 'b6':  # two-digit +- two-digit, no carry or borrow, result 0..99
+        ts = []
+        for a in two:
+            for c in two:
+                if not has_carry(a, c) and a + c <= 99:
+                    ts.append(('+', a, c))
+                if a >= c and not has_borrow(a, c):
+                    ts.append(('-', a, c))
+    else:
+        raise KeyError(name)
+    _ENUM[name] = [problem_of(t) for t in ts]
+    return _ENUM[name]
+
+
+def _bridge_levels(add_first=False):
+    E = lambda key, name, d=2: dict(ops=(1, 1), digits=d, opset='+-', nested=0.0, depth=None, name=name,
+                                    bound=10 ** 6, enum=key)
+    bridge = [E('b1', 'B1 copy 2-digit'), E('b2', 'B2 2-digit identity'), E('b3', 'B3 tens plus units'),
+              E('b4', 'B4 2d+-1d no carry'), E('b5', 'B5 2d+-1d carry/borrow'), E('b6', 'B6 2d+-2d no carry')]
+    bridge[0]['ops'] = (0, 0)
+    # later levels: at least one operand with the full digit count (the v5 list keeps its inflated mix)
+    rest = [dict(lv, full=True) if lv['digits'] >= 2 else dict(lv) for lv in LEVELS_V5[7:]]
+    one = [dict(lv) for lv in LEVELS_V5[:7]]
+    if add_first:  # one-digit + and -, the bridge, two-digit + and -, and only then multiplication
+        return one[:5] + bridge + rest[:2] + one[5:] + rest[2:]
+    return one + bridge + rest
+
+
+LEVELS_BRIDGE = _bridge_levels()
+# Two-digit addition does not depend on multiplication, which was run 1's slowest level. These orders put the
+# bridge and the two-digit + and - levels ahead of it (proposed 2026-12-07; the owner's call).
+LEVELS_BRIDGE_ADD = _bridge_levels(add_first=True)
+LEVELS_V5_ADD = LEVELS_V5[:5] + LEVELS_V5[7:9] + LEVELS_V5[5:7] + LEVELS_V5[9:]
+
+
+def level_list(name):
+    return {'v5': LEVELS_V5, 'bridge': LEVELS_BRIDGE, 'bridge_add': LEVELS_BRIDGE_ADD, 'v5_add': LEVELS_V5_ADD}[name]
+
+
+def enumerate_level(spec, max_n=5000):
+    """all distinct problems of a level if there are at most max_n of them (tracked per problem), else None.
+    Covers enumerated bridge levels and flat 0/1-operation levels over + - *."""
+    if spec.get('enum'):
+        ps = enum_problems(spec['enum'])
+        return list(ps) if len(ps) <= max_n else None
+    lo, hi = spec['ops']
+    if hi > 1 or spec.get('deep') or spec.get('nested') or '/' in spec['opset'] or spec.get('depth'):
+        return None
+    d = spec['digits']
+    nums = list(range(10 ** (d - 1) if spec.get('exact') and d > 1 else 0, 10 ** d))
+    if hi == 1 and len(nums) ** 2 * len(spec['opset']) > 40 * max_n:
+        return None
+    ts = list(nums) if lo == 0 else []
+    if hi == 1:
+        ts += [(op, a, c) for op in spec['opset'] for a in nums for c in nums]
+    bound = spec.get('bound', 10 ** 6)
+    out = []
+    for t in ts:
+        if max_abs_intermediate(t) > bound:
+            continue
+        if spec.get('full') and max(len(str(abs(x))) for x in leaves(t)) < d:
+            continue
+        out.append(problem_of(t))
+        if len(out) > max_n:
+            return None
+    return out
+
+
+def ans_len(v):
+    """answer length in tokens, sign included."""
+    return len(str(abs(v))) + (1 if v < 0 else 0)
+
+
+def bucket_key(p):
+    """stratum of a problem: answer length, carry/borrow (single + or - only, else 2), sign, operand digits."""
+    t = p['tree']
+    ls = leaves(t)
+    cb = 2
+    if not isinstance(t, int) and isinstance(t[1], int) and isinstance(t[2], int) and t[0] in '+-' \
+            and t[1] >= 0 and t[2] >= 0:
+        cb = int(has_carry(t[1], t[2]) if t[0] == '+' else has_borrow(t[1], t[2]))
+    dg = [len(str(abs(x))) for x in ls]
+    pat = tuple(dg) if len(dg) <= 2 else (len(dg), max(dg))
+    return (ans_len(p['value']), cb, int(p['value'] < 0), pat)
+
+
 def eval_grid():
     """generalization grid. in-distribution: ops<=6, digits<=3, depth<=2."""
     g = []
@@ -338,8 +493,10 @@ def eval_grid():
 
 # ---------------------------------------------------------------- parsing & probes
 
-def parse_answer(ids):
-    """ids = generated token ids (after prompt). returns (scratch_ids, answer_int|None, ended)."""
+def parse_answer(ids, strict=False):
+    """ids = generated token ids (after prompt). returns (scratch_ids, answer_int|None, ended).
+    strict (owner decision, 2026-12-07): only the canonical digits count. A padded answer such as 3,0 (which
+    reads as 03) or a negative zero is returned as its written text, e.g. '03', so it never equals the value."""
     try:
         k = ids.index(ETHINK)
     except ValueError:
@@ -363,6 +520,8 @@ def parse_answer(ids):
     if not digits or not ended:
         return scratch, None, ended
     v = int(''.join(digits)[::-1])
+    if strict and ((len(digits) > 1 and digits[-1] == '0') or (neg and v == 0)):
+        return scratch, ('-' if neg else '') + ''.join(digits)[::-1], ended
     return scratch, (-v if neg else v), ended
 
 
@@ -393,14 +552,14 @@ def probe_score(scratch_ids, inter_vals):
 def self_test(n=20000, seed=0):
     rng = random.Random(seed)
     assert human(num_str(1203)) == '1203' and human(num_str(-45)) == '-45'
-    for spec in LEVELS + [x[4] for x in eval_grid()]:
+    for spec in LEVELS + LEVELS_BRIDGE_ADD + [x[4] for x in eval_grid()]:
         for _ in range(max(1, n // 60)):
             p = make_problem(rng, spec)
             assert p is not None, spec
             t2 = parse(p['expr'])
             assert evaluate(t2) == p['value'], (p['expr'], evaluate(t2), p['value'])
             ans = encode(num_str(p['value'])) + [EOS]
-            _, a, ended = parse_answer([ETHINK] + ans)
+            _, a, ended = parse_answer([ETHINK] + ans, strict=True)
             assert a == p['value'] and ended
     return True
 

@@ -3,6 +3,13 @@
 Chronological record (UTC). `STATUS.md` holds the short current state; this file holds everything.
 Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 
+**Where things are** (search for the heading text):
+- First run (job a230c6d5, v5): preflight and launch `04:49Z`–`06:09Z`; live checks `06:10Z`–`14:00Z`; results and website `17:40Z`–`17:28Z` (2026-12-06).
+- Speed work on the decoder (not used in any run): `08:45Z`–`09:32Z` (2026-12-06).
+- `Gotchas (running list)`: tool and platform quirks, kept up to date in one place.
+- Next run (brief of 2026-12-06): from `2026-12-07 02:52Z`. Entries marked **Superseded** have been overturned by later evidence.
+- Entries are in the order they were written. A few on 2026-12-06 carry timestamps a little out of order (see `09:10Z: Log timestamp correction`).
+
 ### 2026-12-06 04:49Z: Preflight job e5f58835 (14 min, runs xs,s,m,l,nt)
 - Results are in scratchpad `pf/x/` (results.tar.gz, extracted).
 - Findings:
@@ -62,6 +69,12 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - Laptop GPU timing drifts by up to 2× between runs (clocks and thermals). Interleave variants and take medians.
 - CUDA graphs, one per bucket, each get their own memory pool unless `pool=` is shared. At B=2048 on 6 GB this spilled into system memory and ran 6× slower. Fixed with `torch.cuda.graph_pool_handle()`. Even so, several B=2048 decoders resident at once still run out of memory on 6 GB.
 - `datetime.utcfromtimestamp` deprecation warnings in the plot scripts are harmless.
+- Windows only: `os.replace` onto a file another process has open fails with `PermissionError: [WinError 5]`. A local run died when run_sweep read status-R.json mid-replace. `atomic_json` now retries. Linux is unaffected.
+- The transfer helper's CLI mode fails on Windows (`os.getuid`). Use scratchpad `ft/dl.py` (downloads) and `ft/up.py` (uploads), which call `transfer_capability` directly.
+- `files_upload_text` caps a part at 8 KB and a job takes at most 7 input files. `files_create` plus the helper has no 8 KB cap, so build one part: `BUNDLE_PART=200000 python tools/bundle.py`.
+- RTX 5090 jobs are capped at 7,200 s and 64 MiB of output. The Sparks allow 86,400 s via `grotto-hub-vllm/run`.
+- A correct answer can carry extra zeros: answers are units digit first, so `3` then `0` parses as 3. Models use this freedom (see 2026-12-07 03:10Z), which inflates measured answer entropy.
+- `grotto_start` returns about 87 KB. Use `grotto_list_compute` to see machines.
 
 ### 2026-12-06 09:03Z: Speed work, continued: local results and the 5090 benchmark job
 - Fixed memory use: CUDA graph warm-up no longer snapshots the KV cache (`_mutables` excludes KV). Future columns stay masked through the restored `amask` and are overwritten before being read.
@@ -315,6 +328,7 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - No intervention.
 
 ### 2026-12-06 11:54Z: Main job check (11:16–11:31Z); L7 is a wall for s and m; timer re-armed (bqofl2ohh)
+- **Superseded (2026-12-07):** the "one forward pass" carry hypothesis in this entry is wrong. See findings 7, 8 and 15 of the next-run brief and the 2026-12-07 review entry: level-7 accuracy is the one-digit share of that level, and unlocks fired on a two-step average.
 - Levels are unchanged. Steps: xs 27.3k L7 r0.52 | s 25.3k L7 r0.61 | m 20.7k L7 r0.67 | l 3,176 L2 r0.62, think 109 | nt 20.8k L5 r0.64 | lk 969 L2 r0.64–0.69, think 236–248.
 - **L7 (a+-b 2d small, bound 99) is a wall.** From the job log:
   - **m on L7 since about step 5.3k: about 15.4k steps.**
@@ -476,3 +490,380 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 ### 2026-12-07 00:59Z: pushed repo to GitHub
 - Added `.gitignore` (excludes `__pycache__`, `bundle/`, `*.pt` checkpoints, `results/**/*.tar.gz`) and `.gitattributes` (`eol=lf`, keeps the SHA-256 checks valid on Windows).
 - Commit 5e53bcf on `main`, pushed to https://github.com/InterestingBrainPoops/tabula_reasoning (34 files plus 2 config files; checkpoints and results.tar.gz stay local only).
+
+### 2026-12-07 02:52Z: Next-run brief reviewed against the data; my earlier reading corrected
+- Brief: `Arithmetic from scratch next-run handoff brief.md` (owner, 2026-12-06). Checked its main claims before building on them. All hold:
+  - **Signal starvation** (findings 1, 13). From metrics-R.jsonl: median `frac_keep` xs 0.0%, s 0.78%, m 0.78%, nt 0.0%; steps with zero mixed groups xs 70%, s 39%, m 43%, nt 61%, l 35%, lk 15%; second-half mixed groups per step 0.30 / 0.84 / 0.71 / 0.53 of 128. (The brief gives xs and nt medians as 0.27% and 0.39%; mine are 0 because over half their steps had none. Same conclusion.)
+  - **Level 7 is the one-digit share** (finding 8). Final weights, 2,000 level-7 problems, greedy (scratchpad script `l7diag.py`): both operands one-digit: s 99.3%, m 95.9%, nt 72.5%. Any two-digit operand: s 8.2%, m 5.5%, nt 0.3%. Wrong answers with too few digits: 50% / 65% / 85%, e.g. 25+2 → 7, 97−6 → 3, 20+50 → 25.
+  - **Code** (findings 13, 15, 16, 17): `opt.step()` ran whenever any rollout was trained, including entropy-only ones; the level average moves by up to 0.5 per step; sampling weights are per level; `dig_off` is drawn per rollout.
+- **Superseded, mine:**
+  - The 11:54Z "two-digit carries must happen in one forward pass" hypothesis is wrong. The models never learned to emit a second answer digit; carries were never reached. Answers are least-significant digit first, so a carry needs no extra depth.
+  - My statement after the run that "most groups at level 7 were mixed, so there was a learning signal" is wrong. Mean reward of 0.6 came from all-right groups on old levels plus all-wrong groups on the top level.
+  - So the value-head recommendation is deferred: credit assignment was not the bottleneck; the share of rollouts with any gradient was.
+- Points where I made a choice the brief leaves open (all flagged in code comments):
+  - Arm A ("v5 as run") follows the brief's later rules: one learning rate (5e-4) and no scratchpad, so it differs from a230c6d5's s and m (7e-4 / 5e-4, 256-token scratchpad).
+  - Fast decoder: **not used in any arm**. It needs a fixed prompt width and was never run on the GB10. Every arm uses `model.generate` with the vectorised prompt build.
+  - Frontier pools are disjoint: frontier = items with 0.05 ≤ p̂ ≤ 0.9. With the brief's formula alone, eps = 0.02 over hundreds of solved problems would outweigh a few dozen frontier problems.
+  - p̂ is a running mean over an item's first three visits, then the alpha = 0.3 average (an unvisited item still sits at 0.5).
+  - "Enters the probe share" is implemented as a level status: at 80% coverage the next level is sampled only through the 15% probe share; it becomes fully eligible when the current level is mastered.
+  - A stratum of a bucketed level counts as (5,000 × its generator frequency) problems, so bucketed levels are not swamped by per-problem ones.
+
+### 2026-12-07 02:52Z: Implementation of the brief, part 1 (branch `next-run-signal-fix`)
+- Commits: 2127e4d brief, 78f6b52 arith, 052f145 frontier, 6b08100 grpo/configs/run_sweep/model/bundle, 2cc21d6 tools.
+- `src/arith.py`: `LEVELS_BRIDGE` (27 levels: v5 L0–L6, B1–B6, then v5 L7+ with `full=True`), `enumerate_level`, `bucket_key`. Problem counts: B1 90, B2 270, B3 162, B4 1,215, B5 1,125, B6 4,455. v5 L0–L6 are tracked per problem (10 / 55 / 100 / 100 / 200 / 100 / 300); v5 L7 and up are bucketed.
+- `src/frontier.py`: tracker, frontier sampler, coverage unlock, stuck streaks, entry test, stall alarm. Runs passively in every arm for the metrics.
+- `src/configs.py`: all new flags default to v5 behaviour. `ARMS` = A, B, C, D, F0 (v5 + change 0 only). `run_cfg(size, arm)`, `run_tag` → `B-s-s0`.
+- `src/grpo.py`: changes 0–6, new per-step metrics (`wgv`, `g_mixed`, `g_right`, `g_wrong`, `g_disc`, `g_polish`, `lvlg`, `stuck`, `cov`, `mb_skip`, `zv_gshare`, `rollouts`, `tokens`, `pool`), `leveleval-R.jsonl` and `exhaustive-R.jsonl.gz` hourly and at the end.
+- `src/run_sweep.py`: `--runs ARM:SIZE:SEED,...`, `--rollout-budget`, `--set JSON`, GPU utilisation sampling, commit in plan.json.
+- `src/sup_control.py`, `tools/offset_eval.py`, `tools/gate1.py`.
+- Smoke test (ARITH_SMOKE, RTX 3050, 40 s each): plain v5 s, B-s-s1, A-s-s0, C-s-s0 all ran through final eval and wrote every file. Scratchpad `smk6/`.
+- Risk noted: arm F0 (v5 + skip signal-free updates, no zero-variance term) can deadlock if every group becomes all-right or all-wrong, since nothing then updates the model. That is the v4 collapse; in v5 the entropy-only updates broke it. Arms B–D have the zero-variance term.
+- Running now (background, RTX 3050): `tools/offset_eval.py` on the a230c6d5 s and m weights, then a 14-minute preflight of B:s:0 with `--rollout-budget 60000000`, then `tools/gate1.py`. Outputs: `results/phase0/offset_eval.{json,log}`, scratchpad `pfB_work/`, `pfB.log`.
+
+### 2026-12-07 02:56Z: Results page narrative corrected (a230c6d5 page)
+- `site/story.js`: new headline and lede; a "Learning signal" result block; level 7 described as the one-digit share (s 99% / 8%, m 96% / 5.5% by operand width); unlocks described as firing on a two-step average; "What this suggests" rewritten; algorithm line names DAPO and Dr. GRPO; emergence probe noted as undefined on one-operation problems; caveat that learning rate differed by size.
+- Check of finding 15 from metrics-R.jsonl and curriculum-R.jsonl, pass rate over the 200 steps before each unlock against the trigger average:
+  - "natural" at ≥ 0.75: m L4 0.46, nt L5 0.52, xs L7 0.56, s L4 0.62, s L5 0.63
+  - failsafe at 0.55–0.58: real 0.35 (nt L6) to 0.56 (s L3)
+  - exceptions where the average was fair: s L7 0.77, m L7 0.81, m L5 0.71
+- 11:54Z entry marked superseded.
+- Still to do on the page after the next run: unlock table with the 200-step pass rate, hero cards with signal metrics, fact tables, accuracy by answer length, rollout-split chart, rollouts and tokens as x axes.
+- Republished story.js only (publish_files, base 1796578115-df04).
+
+### 2026-12-07 03:10Z: Local preflight of arm B (s) FAILED Gate 1; cause found
+- Run: RTX 3050, `run_sweep.py --preflight --preflight-minutes 14 --runs B:s:0 --rollout-budget 60000000`, commit 5973ef6. 1,983 steps, 4.06M rollouts in 11.4 min of RL (about 165 steps per minute; generation 0.19 s, update 0.14 s per step). Copies: `results/phase1/{metrics,curriculum,log}-B-s-s0.*`. An earlier attempt died at step 100 on the Windows `os.replace` error (fixed in 5973ef6).
+- `tools/gate1.py`, from minute 5: within-group variance 0.0011 (need 0.05); mixed share 0.9% (need 20%); coverage L0 1.00, L1 0.84, L2 0.46 (need 1.00); stuck problems up to 58 (need 0); B1 never reached. All-right 65%, all-wrong 34%.
+- What happened:
+  - L0 mastered at step 26 (coverage 1.0, greedy 1.0). L1 opened, reached 80% coverage at step 277, then stopped at 0.836 for the rest of the run. Stall alarm at 2.64M rollouts.
+  - From about step 300 the frontier pool was empty (`pool` = [0, 51, 77]): every item was either solved or all-wrong, so prompts went 40% rehearsal, 60% probe.
+  - Stuck problems answer with one of the operands or a neighbour: 2+6 → 6, 4+3 → 3, 9+9 → 9, 8+7 → 7.
+- **Why the zero-variance term did not unstick them: softmax saturation.** The gradient of log p for a token is proportional to (1 − p). A confidently wrong answer has p near 1, so the push vanishes exactly where it is needed.
+  - Steps with only zero-variance groups had gradient norm 0.013–0.07, against 0.8–15 on steps with mixed groups. KL and clip fraction were 0.
+  - In steps with both terms, the zero-variance term was 0.2–8% of the gradient norm on some, up to 26% on others (mean 0.21 over measured steps).
+  - Adam's second moment remembers the occasional large mixed-group step for tens of updates, which shrinks the tiny steps further.
+- Also seen: answer entropy rose and fell together on all three levels (0.1–0.48 nats), and reward dropped from 0.84 to 0.40 around step 200 on a step dominated by zero-variance groups (1,232 rollouts, KL 0.107). Pushing down sampled wrong answers on diffuse problems adds noise everywhere.
+- Next: preflight variants in parallel on the RTX 5090 (see the following entries): a larger `zv_weight`, and a saturation-aware form of the zero-variance push.
+
+### 2026-12-07 03:10Z: Finding: zero-padding freedom inflates answer entropy (present in a230c6d5 too)
+- While checking the preflight checkpoint, the full forward pass gave p(`<eos>` after the first digit) of 0.74–0.94 on level 0, yet every sampled answer was correct. Not a bug: I compared the sampler against full forward passes in bf16 and fp32 (scratchpad `entdiag2.py`) and they agree.
+- The cause: answers are written units digit first, so `3`, `0`, `<eos>` parses as 3. Extra zeros are free, and the models use them.
+  - Share of level-0 rollouts that stopped after one digit: preflight B 92%, a230c6d5 s 94%, a230c6d5 nt 53%.
+- Consequences:
+  - Measured answer entropy includes this harmless stop-or-pad choice (0.22 nats on that token in the preflight), so an entropy floor can sit "above target" with no exploration of the digits. This is part of why the v5 floor idled (finding 5 of the brief).
+  - A model that pads at random has not learned that answer length matters, which fits the too-few-digits errors at level 7.
+- Not changed: rejecting padded answers would change the reward definition, and masking them would change the decoding rule. Both are out of scope without the owner's approval. Flagged in the final message.
+
+### 2026-12-07 03:10Z: Phase 0, steps 3 and 4
+- Step 4, digit-offset eval (`tools/offset_eval.py`, `results/phase0/offset_eval.json`): a230c6d5 s and m weights, every problem of v5 levels 0–6, at each digit offset 0–23. Max minus min accuracy across offsets is 0.00 on every level for both runs. Accuracy does not vary by offset.
+- Step 3, supervised control: running locally in the background (`src/sup_control.py`, 10 minutes each at `dig_off_max` 24 and 1; logs `results/phase0/supcontrol-off{24,1}.log`).
+
+### 2026-12-07 03:10Z: Why the preflight ran on the laptop, and the move to the 5090
+- The owner asked why the preflight was not on the RTX 5090. There is no blocker. The 2-hour job cap only rules out the 9-hour arms; a 30-minute preflight fits. I ran the first one locally because it needed no upload or torch install and it was a first shakedown.
+- The 5090 container has no torch, so `run_sweep.py` will install it at start when missing (as `bench5090.py` did). Preflight variants will run there side by side.
+- Hardware seen at 02:50Z, all free: otachi `520360c9…` and knifehead `03df9968…` (GB10, 124 GB), RTX 5090 `768a1ef1…` (32 GB).
+- Phase 2 placement stays on the two Sparks (13 runs, 6 and 7), because each arm must stay on one machine and a 5090 job cannot run 9 hours.
+
+### 2026-12-07 03:10Z: Docs refreshed
+- `CLAUDE.md` rewritten for the current project state (two runs, working rules, repo map, Grotto facts for all three machines). `STATUS.md` rewritten as a short handoff; its old timeline is in this log and in git (`git show c277d1a:STATUS.md`). This log gained the index at the top and new gotchas.
+
+### 2026-12-07 03:15Z: Preflight variants launched on otachi (job fad2f673)
+- The RTX 5090 turned busy between 02:50Z and 03:13Z (`owner_acquire` → `owner_device_busy`; `machines_list` shows status busy). Not ours. The preflight went to otachi instead, which also gives Spark timing with six runs sharing the GPU.
+- Allocation: otachi `c5732654-341a-44e5-90e4-f7c15a8d8553`, 14 h, requestKey `arith-run2-otachi-20261207`.
+- Code: commit fca44b9 (`VARIANTS`, `zv_sat`, torch install on start, `--export-mib`). Bundle: one part, 44,428 bytes, sha256 c06fa678…, file id `ed8eb237-acaf-43b6-82f3-d2df49e8ac87`.
+- Job `fad2f673-0506-4980-b176-94e139b6ed68`, timeout 3,600 s. Args: `--preflight --preflight-minutes 32 --runs B:s:0,B:s:0:w4,B:s:0:w16,B:s:0:sat,B:s:0:satnf,F0:s:0 --rollout-budget 60000000`.
+  - `B-s-s0`: arm B as specified (zv_weight 0.25), the config that failed locally.
+  - `-w4`, `-w16`: zv_weight 4 and 16.
+  - `-sat`: `zv_sat` on (−b·log(1−p) on all-wrong groups), zv_weight 0.25.
+  - `-satnf`: `zv_sat` on and the answer-entropy floor off.
+  - `F0-s-s0`: v5 plus change 0 only (phase 0 step 1).
+- Smoke test of `sat` and `w16` locally before launch: both ran to the final eval (scratchpad `smk7/`).
+- Supervised control so far (local, 24 offsets): min accuracy over the 15 levels 0.998 at step 1,200 (220 s).
+
+### 2026-12-07 03:21Z: Job fad2f673 started cleanly; left to run
+- Started 03:17:05Z on otachi, six runs spawned, commit fca44b9 recorded in the plan. RL ends 03:46:35Z, deadline 03:49Z.
+- Start check only (two minutes in, about 0.3–0.5M rollouts each, about 100 steps per minute per run with six sharing the GPU):
+  - `B-s-s0`: mixed share 13%, within-group variance 0.027, 2 stuck.
+  - `-w4`: mixed 71%, variance 0.100, L1 coverage 0.80, 0 stuck.
+  - `-w16`: mixed 97%, variance 0.171, L1 coverage 0.29, 0 stuck.
+  - `-sat`: mixed 68%, variance 0.059, L1 coverage 0.69, 0 stuck.
+  - `-satnf`: mixed 50%, variance 0.051, L1 coverage 0.76, 0 stuck.
+  - `F0-s-s0`: mixed 0%, 4 stuck, already on L2 through the v5 unlock rule.
+- Not polling further. Results will be read with `tools/gate1.py` and `tools/runstats.py` after the job ends.
+
+### 2026-12-07 03:33Z: Owner decisions: strict answers, whole-answer saturation-aware push, retention check
+- From the owner's message at about 03:25Z (a review of my two open points):
+  - **Padded answers are rejected.** An answer counts only if it matches the canonical digits. Every arm, control included. Reasons given: padding is a reward-neutral slot that the entropy bonus and the new push can drain into; knowing when to stop is the skill that failed at two digits; masking alone would leave "zeros up to the 24-digit cap" as the only rewarded path after a stray zero.
+  - **Use the saturation-aware push**, even if weight 4 or 16 on the old form passes (97% mixed looks like noise). Apply it to the answer as a whole, since only the whole answer is known to be wrong.
+  - **Add a retention check** to the 30-minute read: problems once mastered stay mastered.
+  - Treat every entropy number so far as contaminated, including finding 14 of the brief. Run 1 cannot be re-scored: its logs keep parsed values only.
+  - The owner's reading of v5 plus change 0 collapsing to 0% mixed: the signal-free updates were what kept v5 alive, so change 0 is only safe next to a working change 1 (two-minute numbers so far).
+- Implemented in commit aa280a2:
+  - `canonical_answers` (default off = run 1). `parse_answer(ids, strict=True)` returns a padded answer as its written text, e.g. `'03'` or `'-0'`, so it never equals the value and still shows in transcripts. On in arms A, B, C, D, F0.
+  - `zv_sat='answer'`: for each rollout of an all-wrong group, loss = −b·log(1 − P), P = product of its answer-token probabilities; weight `zv_weight` / (number of such rollouts in the minibatch); no push once P has fallen by `clip_lo` (20%). Default in arms B, C, D. `'token'` keeps the per-token form used in job fad2f673.
+  - `Frontier.retention()`: share of tracked problems that were once solved (p̂ ≥ 0.9) and still are. Logged per step as `ret`, `n_once`. `tools/gate1.py` requires ≥ 0.95 over the last tenth of the run; for older logs it falls back to end coverage against best coverage per level.
+  - Variants now: `plain`, `w4`, `w16`, `tok`, `nf`, `z1`.
+- Smoke test (scratchpad `smk8/`): B, A, B-tok and plain v5 all ran to the final eval.
+
+### 2026-12-07 03:33Z: Gate 0 passes
+- Supervised control, size s, 10 minutes each on the RTX 3050, 2,048 problems per step, v5 levels 0–8 plus B1–B6 (`results/phase0/supcontrol-s-off{24,1}.json`):
+  - 24 digit offsets: 2,607 steps; every level ≥ 99% from step 800; final minimum 99.8% (a+-b 2d), all others 100%.
+  - 1 offset: 2,192 steps; every level ≥ 99% from step 400; final minimum 99.8%.
+- 24 offsets cost 2× the updates of 1 offset (evaluated every 100 steps), under the 3× limit. With the offset eval showing no variation, `dig_off_max` stays 24 in every arm.
+- So the representation learns two-digit answers easily under supervision. The wall is RL.
+
+### 2026-12-07 03:33Z: Preflight 2 queued on otachi (job 2670361a); knifehead and the 5090 are busy
+- `owner_acquire` on knifehead → `owner_device_busy`. `machines_list` at 03:32Z shows knifehead and the RTX 5090 busy with rentals that are not ours. Phase 2 needs both Sparks for 13 runs; if knifehead stays busy the plan has to change (flagged to the owner).
+- Bundle: commit aa280a2, 45,632 bytes, sha256 5ee72f09…, file id `16122bac-cb78-41fd-a4bf-491ee007256f`.
+- Job `2670361a-0b23-4b8a-8a4c-c3489dc176db`, queued behind fad2f673 on allocation c5732654. Args: `--preflight --preflight-minutes 32 --runs B:s:0,B:s:0:nf,B:s:0:z1,B:s:0:tok,B:s:0:plain,C:s:0,A:s:0 --rollout-budget 60000000`.
+  - `B-s-s0`: arm B as it now stands (strict answers, whole-answer push, weight 0.25).
+  - `-nf` floor off; `-z1` weight 1.0; `-tok` per-token push; `-plain` the first spec.
+  - `C-s-s0` v5 level list; `A-s-s0` control.
+  - Seven runs together is the planned per-Spark load, so this also gives the timing for the rollout budget.
+
+### 2026-12-07 03:43Z: Plan change: phase 2 on otachi alone with a rollout budget; 13-run timing job queued
+- Owner decisions (messages about 03:40Z):
+  - Do not wait for or queue behind knifehead. Run phase 2 on otachi only, stopped by a rollout budget; it may take longer than 9 hours.
+  - First a timing run with all 13 phase-2 runs together.
+  - Cancel nothing that is queued.
+- Why one machine is acceptable: runs stop on a rollout budget and their schedules follow rollouts, so sharing the GPU changes how long the job takes, not what each run trains on. Queueing on knifehead is not possible without an allocation, and `owner_acquire` is refused while another rental is active.
+- Timing job `79d59185-03a8-4210-aab3-5704c6698655` queued on otachi behind fad2f673 and 2670361a. Same bundle (commit aa280a2, file `16122bac…`). Args: `--preflight --preflight-minutes 10 --runs A:s:0,A:m:0,B:s:0,B:s:1,B:s:2,B:m:0,B:m:1,B:m:2,C:s:0,C:s:1,C:m:0,C:m:1,D:nt:0 --rollout-budget 60000000`, timeout 1,800 s.
+  - Caveat for reading it: 7.5 minutes of RL covers only the first levels, where prompts are short. Preflight 2 (seven runs, 30 minutes) gives later-stage step times to compare.
+- Open: one job with all 13, or two jobs back to back (B and A first, then C and D). To be settled from the timing numbers.
+- Job fad2f673 at 03:43Z: still running, 81%; top levels B 1, w4 2, w16 2, sat 3, satnf 2, F0 3. Not read further.
+
+### 2026-12-07 03:57Z: Preflight 1 results (job fad2f673, otachi, six runs, padded answers still counted)
+- Job exit 0. `results/phase1/job-fad2f673/results.tar.gz` (sha256 3a64f6c6…, verified) and `runstats.json`. Unpacked in scratchpad `pf1_x/`. All 42 .pt outputs deleted from Grotto (36 confirmed in this session's calls; re-check the list when cleaning the next job).
+- `tools/gate1.py`, from minute 5 (about 27 minutes, 5–6.5M rollouts per run):
+
+| Run | Variance | Mixed | Coverage L0, L1, L2, … | Stuck (max) | Retention | Top level |
+|---|---|---|---|---|---|---|
+| B-s-s0 (as first specified) | 0.0024 | 2.2% | 1.00, 0.84, 0.46 | 61 | 1.00 | 1 |
+| -w4 | 0.0036 | 2.9% | 1.00, 1.00, 0.62, 0.00 | 41 | 0.99 | 2 |
+| -w16 | 0.0507 | 32.6% | 1.00, 0.95, 0.73, 0.01 | 27 | 0.91 | 2 |
+| -sat (per-token push) | 0.0212 | 15.6% | 1.00, 1.00, 0.97, 0.89, 0.93 | 1 | 0.99 | 3 |
+| -satnf (push, floor off) | 0.0097 | 7.0% | 1.00, 1.00, 0.82, 0.80 | 2 | 0.50 | 2 |
+| F0-s-s0 (v5 + change 0) | 0.0000 | 0.04% | 1.00, 0.96, 0.53, 0.19, 0.00 | 130 | 1.00 | 3 |
+
+- Reading:
+  - **The saturation-aware push is the only variant that keeps solving problems.** It mastered L0, L1 and L2 (at 0.07M, 0.58M and 3.99M rollouts) with at most 1 stuck problem. Final exhaustive greedy accuracy: L0 1.00, L1 1.00, L2 0.97, L3 0.89, L4 0.93, L6 0.63, a×b 0.02.
+  - Raising the weight on the old form does not do the same job: w16 reaches the variance and mixed targets through noise (27 stuck, retention 0.91, L1 back down to 0.95). The owner's reading was right.
+  - With the entropy floor off, retention fell to 0.50, so the floor is doing something useful next to the push.
+  - **F0 confirms the deadlock:** with change 0 alone, 95.8% of minibatches were skipped, 130 problems were stuck and the mixed share was 0.04%. Its "level 3" is the noisy v5 unlock rule. Change 0 is only safe next to a working change 1. Phase 0 step 1 is answered: with no updates in signal-free stretches, entropy drift across them is −0.0014 (67 stretches).
+  - No variant passes Gate 1 as written. sat misses the variance and mixed targets (0.021, 15.6%) and never reached B1 (level 7) in 5.4M rollouts.
+- **Sampler fault found (fixed in d-next commit):** from 4.3M rollouts on, sat's coverage stopped moving. `pool` was [0, 51, 77]: the frontier was empty and the 77 probe prompts were spread over every problem of the probe-status level L4 (200 problems, 92% already solved) plus about 14 unsolved problems of L2 and L3. Those 14 got about 5 prompts a step. Now a probe-status level's problems leave the probe pool once visited and are pooled by p̂ like any other.
+- **Gate 1 thresholds and the unlock rule pull against each other.** Between 80% coverage (next level probed) and 95% (next level opens), few problems are uncertain, so the mixed share is low by construction. And B1 is level 7: at about 0.2M rollouts a minute per run with six sharing, a 30-minute preflight cannot reach it. Gate 1 was written for one run alone on a 5090. Flagged to the owner.
+- Timing with six runs sharing otachi: GPU utilisation mean 94%, max 96% (119 samples), so the GPU is the limit. Per run: 83–107 steps a minute, generation 0.17–0.30 s, update 0.31–0.35 s. All six together make about 1.25M rollouts a minute at size s.
+- Also changed: preflights now export final weights only (snapshots stay in the job's work dir).
+
+### 2026-12-07 03:57Z: Local preflight of the current arm B started (background)
+- RTX 3050, 25 minutes, `B:s:0`, strict answers, whole-answer push, pool fix. Output: scratchpad `pfB2_work/`, `pfB2.log`. Preflight 2 on otachi (job 2670361a, started 03:50:44Z) runs the same arm without the pool fix, so the two can be compared per rollout.
+
+### 2026-12-07 04:10Z: Owner review: gate revised, waste metric, sampler weight, bridge test, level order
+- From the owner's message at about 04:00Z:
+  - Judge the gate on coverage gains, stuck problems and retention. B1 entry and mixed share / variance were badly designed: a 30-minute run cannot reach B1, and with the push all-wrong groups teach too, so mixed share no longer means "rollouts that teach".
+  - Add a **waste metric**: share of prompts spent on already-solved problems. The sampling weight p̂(1 − p̂) was built for the old world; it should favour unsolved problems, roughly (1 − p̂).
+  - **Test the bridge directly** with run 1's s and m weights and strict answers.
+  - Cautions: do not settle the entropy floor yet (one run each, odd direction, padding contaminated it); preflight 2 changes strict answers and the whole-answer push together, so also run strict + per-token (it does: `B-s-s0-tok`); the night may never reach the bridge, so consider putting B1–B6 and the two-digit levels ahead of multiplication (**the owner's call, not yet decided**).
+- Implemented in commit 1b67a56:
+  - `tools/gate1.py`: hard checks are levels 0–2 covered ≥ 0.95, solved problems still rising (last tenth against the middle third), no stuck problems in the last tenth, retention ≥ 0.95. Variance, mixed share, waste and B1 entry are printed as information.
+  - `grpo.py` logs `waste` (prompts whose problem had p̂ > 0.9 before the step) and `solved` (tracked problems once solved and still solved).
+  - `fr_weight='unsolved'`: frontier weight (1 − p̂) + eps; solved problems only through the 10% rehearsal share; unvisited problems of a probe-status level through the 15% probe share. Default in arms B, C, D. Variant `var` keeps p̂(1 − p̂).
+  - Level lists `bridge_add` and `v5_add`: one-digit + and −, then B1–B6, then the two two-digit ± levels, then multiplication. Variants `af` and `afc`. Not the arm default until the owner decides.
+- **Preflight 1 re-scored with the revised gate:** only `-sat` passes (levels 0–2 ≥ 0.97, solved count rising by 213 between the middle third and the end, 0 stuck at the end, retention 0.994). Every other run fails on coverage and stuck problems.
+
+### 2026-12-07 04:10Z: Bridge entry test on run-1 weights (`tools/bridge_entry.py`, `results/phase0/bridge_entry.json`)
+- Up to 512 problems per bridge level, 16 samples each at temperature 1, strict answers, budget 0, RTX 3050.
+
+| Level | s sampled pass | s all-wrong groups | m sampled pass | m padded answers |
+|---|---|---|---|---|
+| B1 copy 2-digit | 0.2% | 98.9% | 2.9% | 44.8% |
+| B2 2-digit identity | 38.8% | 61.1% | 2.8% | 66.3% |
+| B3 tens plus units | 43.2% | 56.8% | 4.0% | 67.0% |
+| B4 2d ± 1d no carry | 17.7% | 82.2% | 3.6% | 53.7% |
+| B5 2d ± 1d carry/borrow | 5.3% | 94.7% | 2.1% | 34.7% |
+| B6 2d ± 2d no carry | 7.5% | 92.0% | 3.0% | 56.4% |
+
+- Reading:
+  - s clears the 5% entry target on B2–B6 but not on B1 (0.2%). It cannot copy a bare two-digit number, though it handles x+0. Run 1 never showed it a bare two-digit prompt.
+  - m is at 2–4% everywhere under strict answers, because it pads 35–67% of its answers. With padding allowed it would be 4–14%.
+  - Both are deterministic: mixed groups are 0–1% for s and 2–14% for m, and sampled pass equals greedy accuracy. Entry here means a set of solved problems next to a set of all-wrong ones, which the old advantage could not use and the push can.
+  - Caveat: these weights spent 30,000 steps on level 7, so they are not "one-digit facts only" models. A fresh arm-B model reaching B1 has seen no two-digit number at all; its entry rate there is likely near zero and the push has to find two-token answers by search. Preflight 3's `af` runs test that case directly.
+
+### 2026-12-07 04:10Z: Preflight 3 queued on otachi (job 0a5a1070)
+- Bundle: commit 1b67a56, 46,504 bytes, sha256 e51b2793…, file id `f339cca2-ebc6-4f61-8991-9a05c6a47b70`.
+- Job `0a5a1070-2f3c-420d-aa17-9e4edba8b213`, behind 2670361a (running) and 79d59185 (timing). Timeout 4,200 s. Gotcha: the first submit failed with `invalid_input: Request does not match the action schema`; the title was over 120 characters.
+- Args: `--preflight --preflight-minutes 42 --runs B:s:0,B:s:1,B:s:0:tok,B:s:1:tok,B:s:0:nf,B:s:0:toknf,B:s:0:af,B:s:1:af --rollout-budget 60000000`. All strict answers, pool fix, unsolved-favouring weight.
+  - Whole-answer push, seeds 0 and 1; per-token push, seeds 0 and 1: two seeds each so seed noise is visible.
+  - Floor off with each push form (`nf`, `toknf`).
+  - `af` seeds 0 and 1: add-first order, so B1 is level 5 and a 40-minute run may reach it from scratch.
+
+### 2026-12-07 04:25Z: Owner decisions: add-first order, stall-open rule, launch when preflight 3 passes
+- Message at about 04:15Z: yes to the reordered list; launch as soon as preflight 3 passes the revised gate; no further changes before launch; add a stall rule only if it is a few lines (a level with no coverage gain in about 5M rollouts opens the next one alongside it, logged as stall-opened and still trained).
+- Commit 60238fa: `fr_stall_open` (5,000,000 in arms B, C, D; 0 = off). About a dozen lines in `frontier.advance`. Event kind `stall-open` with `forced=True` and the stalled level's index. Arms B and D default to `bridge_add`, arm C to `v5_add`.
+- Smoke test with the threshold cut to 300 rollouts (scratchpad `smk10/`): B, C, D and A all ran to the final eval; stall-open fired in a chain as intended.
+
+### 2026-12-07 04:25Z: Preflight 2 results (job 2670361a): the whole-answer push fails, the per-token push works under strict answers
+- Job exit 0. `results/phase1/job-2670361a/` (results.tar.gz sha256 cf02f402…, verified; runstats.json). Unpacked in scratchpad `pf2_x/`. Seven runs, strict answers, variance weight, no pool fix; GPU utilisation mean 94%.
+
+| Run | Rollouts | Coverage L0, L1, L2, L3 | Stuck at end | Retention | Revised gate |
+|---|---|---|---|---|---|
+| B-s-s0 (whole-answer) | 3.02M | 1.00, 1.00, 0.61, 0.00 | 0 | 1.00 | FAIL (L2) |
+| -nf (whole-answer, floor off) | 4.06M | 1.00, 0.84, 0.46 | 0 | 1.00 | FAIL |
+| -z1 (whole-answer, weight 1) | 3.49M | 1.00, 0.85, 0.47 | 0 | 0.98 | FAIL |
+| C-s-s0 (whole-answer, v5 list) | 3.38M | 1.00, 0.80, 0.44 | 0 | 0.98 | FAIL |
+| -tok (per-token) | 3.13M | 1.00, 0.98, 1.00, 0.64 | 1 | 0.94 | FAIL (retention 0.941, 1 stuck) |
+| -plain (first spec) | 5.76M | 1.00, 0.96, 0.64, 0.00 | 23 | 1.00 | FAIL |
+| A-s-s0 (control) | 7.26M | 1.00, 1.00, 0.55, 0.88, 0.72, 0.23 | 67 | 1.00 | FAIL |
+
+- **Why the whole-answer push fails.** The model escapes by writing long, diffuse answers. Of B-s-s0's sampled wrong answers, 286 of 343 are 24 digits (the cap), e.g. 9+7 → 948887688884398488683887; tokens per rollout rose from 5.0 to 12.5–13.9. The probability of any one such answer is near zero, so −b·log(1 − P) has no gradient (gradient norm 0.000 on most steps in the local run) and no reward ever arrives. The same happened in the local run of the same arm with the pool fix (`results/phase1/local-pfB2/`: L2 stuck at 0.54 from 1M to 4M rollouts, stall alarm at 3.59M) and in -nf, -z1 and C.
+- **Per-token push under strict answers:** wrong answers stay short (173 of 259 are 1–2 digits), mixed share 41–65%, L2 fully covered by 3.1M rollouts and L3 at 0.64. It misses the revised gate narrowly: retention moved between 0.94 and 0.96 through the run, and one problem was stuck at the end.
+- So strict answers are fine; the regression the owner warned about came from the whole-answer form, and their caution to keep one strict + per-token run is what separated the two.
+- Control A under strict answers behaves like run 1: unlocks to level 5 on the noisy average with 67 stuck problems and level 2 at 0.55.
+- **Decision:** arms B, C and D switch to `zv_sat='token'` (commit dd157a8). This is the config the gate can pass; preflight 3's two `tok` seeds test it with the new sampler weight. Launch bundle: commit dd157a8, 47,108 bytes, sha256 fb3dde77…, file id `a526b617-9dce-4c76-9c1e-be6f2aa1dca1`.
+- Local check of the launch config started at 04:22Z (RTX 3050, 45 minutes, `B:s:0:tok` at commit 60238fa = per-token push, add-first order, stall rule): scratchpad `pfB3_work/`.
+- Preflight 3 as queued spends five of its eight runs on the whole-answer form (B ×2, nf, af ×2). Left as queued, as instructed. Its `tok` ×2 and `toknf` runs are the ones that decide the launch.
+
+### 2026-12-07 04:27Z: Grotto cleanup of preflight weights
+- Job 2670361a: 42 .pt files deleted (8 final, 34 snapshots); all confirmed. Job fad2f673: none were left.
+- Both jobs now hold only env.json, grotto-metrics.json, plan.json, report.json and results.tar.gz (checked by re-listing, done by a subagent).
+
+### 2026-12-07 04:31Z: Launch rule set by the owner
+- Launch phase 2 if **both** per-token seeds of preflight 3 (`B-s-s0-tok`, `B-s-s1-tok`) keep at least 90% of what they learned (retention ≥ 0.90) and have no more than two stuck problems. Otherwise bring the numbers and do not launch.
+- This replaces the 0.95 retention and zero-stuck thresholds of `tools/gate1.py` for the launch decision. I will read retention as the mean over the last tenth of the run and stuck as the maximum over the last tenth, as the script does, and report the other two checks alongside.
+
+### 2026-12-07 04:46Z: 13-run timing job (79d59185): two runs died at start; GPU is the limit; plan = two jobs back to back
+- `results/phase0/job-79d59185-timing/results.tar.gz` (sha256 8ed9f033…). Unpacked in scratchpad `t13_x/`. Its 24 .pt outputs are still on Grotto (to delete).
+- **Start-up failure:** `B-m-s1` and `D-nt-s0` exited with code 1 before step 0: `libgomp: Thread creation failed: Resource temporarily unavailable`. Thirteen processes each asked for one OpenMP thread per core (20). Seven and eight runs had started fine.
+  - Fix, commit dda0ed3: `run_sweep.py` sets `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and `OPENBLAS_NUM_THREADS` to 2 for every run, spaces spawns by one second, and starts a run once more if it exits non-zero within 300 s (`RESPAWN` in the job log, `respawned` in report.json).
+  - Checked locally in non-preflight mode with a rollout budget (`--deadline … --runs A:s:0,B:s:0,B:m:1 --rollout-budget 3000`, ARITH_SMOKE): all three exited 0, stopped on the budget, wrote final evals; scratchpad `smk11w/`.
+- **Throughput with 11 runs alive:** GPU utilisation mean 90% (max 96%). Rollouts per minute, last two thirds of a 7.5-minute run: A-s 0.152M, A-m 0.128M, B-s 0.058 / 0.116 / 0.060M, B-m 0.092 / 0.043M, C-s 0.058 / 0.065M, C-m 0.049 / 0.042M. Total 0.86M a minute.
+  - Caveat: this bundle (aa280a2) still had the whole-answer push in B and C, whose 24-digit answers make steps slow (update 1.2–2.1 s against 0.5 s for A). So the B and C rates here understate the launch config. Preflight 3 (eight runs, per-token) gives the better number.
+  - For comparison: six runs made 1.25M a minute in total (job fad2f673), seven made about 1.0M (job 2670361a, four of them slow whole-answer runs).
+- **Reading:** total throughput does not rise with more runs; the GPU is shared out. Running 13 at once gains nothing over running them in two groups.
+- **Plan for phase 2 (decided, as promised to the owner before launch):** two jobs back to back on otachi, each stopped by the rollout budget.
+  1. Job 1: `A:s:0,A:m:0,B:s:0,B:s:1,B:s:2,B:m:0,B:m:1,B:m:2` (the main comparison, 8 runs).
+  2. Job 2, queued behind it: `C:s:0,C:s:1,C:m:0,C:m:1,D:nt:0` (5 runs).
+  - Same total GPU time as one 13-run job, the main comparison arrives in about half the time, and a failure costs less.
+  - Rollout budget 60,000,000 per run, the horizon every preflight used for its schedules. At about 1.0–1.2M rollouts a minute for the machine, job 1 needs roughly 7–9 hours and job 2 roughly 6–9 hours (nt is the slow one).
+  - `--export-mib 60` so only final weights are exported.
+- Launch bundle is now commit dda0ed3: 47,548 bytes, sha256 ae271d7a…, file id `da61843d-f514-4cfa-8813-b41ebd984bf1` (replaces a526b617).
+
+### 2026-12-07 04:47Z: Timing job weights deleted from Grotto
+- Job 79d59185: 22 .pt files deleted (11 final, 11 snapshots), all confirmed by re-listing (subagent). Only env.json, grotto-metrics.json, plan.json, report.json and results.tar.gz remain.
+
+### 2026-12-07 05:08Z: Local run of the launch config: reaches the bridge from scratch, but forgets when levels open
+- RTX 3050 alone, 45 minutes, `B:s:0:tok` at commit 60238fa (per-token push, strict answers, add-first order, unsolved-favouring weight, stall rule). 3,726 steps, 7.63M rollouts, 90 steps a minute. Files: `results/phase1/local-pfB3/`; full output in scratchpad `pfB3_work/`.
+- **Progress (the good part):**
+  - Mastered, with the rollout count at mastery: L0 0.12M, L1 0.39M, L2 (a+b with carries) 1.21M, L3 (a−b) 1.42M, L4 1.55M, **L5 = B1 copy 2-digit 3.09M**, L6 = B2 3.19M, L7 = B3 5.13M, L8 = B4 5.66M. L9 = B5 reached 0.74 coverage; L10 = B6 was probed from 7.07M.
+  - B1's entry pass rate was 0.000 (2,000 rollouts) and B5's 0.002, yet both were learned. The push finds two-digit answers by search from nothing. This is the first run in the project to write correct two-digit answers to two-digit problems.
+  - Waste (prompts on solved problems) 11–12%; mixed share 31% from minute 5; within-group variance 0.043.
+- **Retention (the problem):** share of once-solved problems still solved.
+  - Mostly 0.95–1.00, but it dips when a level opens: 0.86–0.88 around 5.3–5.5M rollouts (B4 and B5 opening), recovering to 0.97 within about 150 steps; then 0.82 → 0.73 over the last 250 steps, after B6 (4,455 problems) entered at 7.07M. The run ended inside that dip.
+  - 21% of steps after step 300 had retention below 0.90; the minimum was 0.68. Mean over the last tenth 0.87. Stuck problems: 0 at the end, 6 at most in the window.
+  - The forgetting is real, not sampling noise: final exhaustive greedy accuracy is L0 0.70, L1 0.87, L2 0.83, L3 0.64, L4 0.74, B1 0.86, B2 0.91, B3 0.94, B4 0.92, where these levels had been at 0.96–1.00 coverage 300 steps earlier.
+- Reading: opening a level whose answers have a new shape sends pushes through decisions the old levels share (stop after one digit, or continue), and nothing holds the solved answers in place. In `neg_only` mode an all-right group has no gradient, so the 10% rehearsal share only measures; it does not protect. Forgotten problems do return to the main pool through (1 − p̂), which is why earlier dips recovered.
+- By the owner's launch rule (retention ≥ 0.90, at most two stuck) this run **fails**: 0.87 over the last tenth, 0.73 at the end. It is not one of the two preflight 3 runs the rule names, but it is the exact launch config and it ran further than they will, so I will not launch on preflight 3 alone. Numbers go to the owner.
+- Candidate fix, already in the brief as an option of change 1: `zv_mode='both'`, where all-right groups get advantage +(1 − b). The pull on a solved answer is near zero while it is certain and grows as it slips. Variants `both` and `both25` (rehearsal share 25%) added in commit 4-next; a local 45-minute run of `B:s:0:both` started at 05:12Z (scratchpad `pfB4_work/`), same seed and hardware as the run above.
+
+### 2026-12-07 05:09Z: Preflight 4 queued on otachi (job 8b3e6f62) to test the retention fix
+- Queued behind preflight 3 so otachi does not idle while the owner decides. If the owner says to launch as is, this job has to be stopped first (their call; nothing is cancelled without it).
+- Bundle: commit 6fdcd7e (launch code dda0ed3 plus the `both` / `both25` variants only), 47,820 bytes, sha256 773ca8ca…, file id `e1eb9b02-d9dc-426b-8f38-701bb3a1b668`. The launch bundle dda0ed3 (`da61843d…`) is unchanged.
+- Job `8b3e6f62-155e-4e81-ab3f-3a97d6f1d408`, timeout 4,500 s. Args: `--preflight --preflight-minutes 47 --runs B:s:0,B:s:1,B:s:0:both,B:s:1:both,B:s:0:both25,B:s:1:both25 --rollout-budget 60000000`.
+  - Six runs so each gets about 8M rollouts, enough to pass the level openings where the local run dipped.
+  - `B-s-s0`, `B-s-s1`: the launch config. `-both`: all-right groups reinforced. `-both25`: the same with a 25% rehearsal share.
+
+### 2026-12-07 05:20Z: Preflight 3 results (job 0a5a1070): both per-token seeds pass the owner's launch rule; launch held for preflight 4
+- Job exit 0, all eight runs exit 0. `results/phase1/job-0a5a1070/` (results.tar.gz sha256 1fa3e1e8…, verified; runstats.json). Unpacked in scratchpad `pf3_x/`. Its 8 final weights deleted from Grotto.
+- Strict answers, pool fix, unsolved-favouring weight, **multiplication-first** order (`bridge`) except the two `af` runs. About 3–4M rollouts each. GPU utilisation mean 95%.
+
+| Run | Rollouts | Retention, last tenth | Lowest retention | Stuck at end | Coverage L0–L4, then next levels |
+|---|---|---|---|---|---|
+| B-s-s0-tok (per-token) | 2.81M | 0.985 | 0.63 | 2 | 1.00, 1.00, 0.99, 0.99, 1.00; a×b 0.85; mixed 1d 0.94 |
+| B-s-s1-tok (per-token) | 2.90M | 0.995 | 0.58 | 2 | 0.90, 1.00, 1.00, 0.99, 1.00; a×b 0.98; mixed 1d 0.97 |
+| B-s-s0-toknf (per-token, floor off) | 3.04M | 0.989 | 0.67 | 0 | 1.00, 1.00, 1.00, 0.99, 0.99; a×b 0.90; 0.96 |
+| B-s-s0 (whole-answer) | 4.13M | 0.970 | 0.80 | 0 | 1.00, 1.00, 0.97, 0.97, 0.98; a×b 0.55 |
+| B-s-s1 (whole-answer) | 3.55M | 0.989 | 0.73 | 0 | 1.00, 0.98, 0.99, 1.00, 0.99; a×b 0.66 |
+| B-s-s0-nf (whole-answer, floor off) | 3.28M | 0.986 | 0.69 | 1 | 1.00, 1.00, 1.00, 1.00, 0.99; a×b 0.80; 0.94 |
+| B-s-s0-af (whole-answer, add-first) | 3.66M | 0.986 | 0.81 | 0 | 1.00, 1.00, 0.99, 0.99, 0.99; B1 0.02 |
+| B-s-s1-af (whole-answer, add-first) | 2.92M | 0.972 | 0.73 | 0 | 0.90, 0.98, 0.98, 0.95, 0.97 |
+
+- **Owner's launch rule** (both per-token seeds: retention ≥ 0.90 and at most two stuck problems): **met.** 0.985 and 0.995; 2 and 2 stuck in the last tenth (3 and 2 at most in the window).
+- Other readings:
+  - The per-token runs covered **one-digit multiplication to 85% and 98%** within 2.9M rollouts (exhaustive greedy 0.76 and 0.86). Run 1 reached 73–76% after 96M.
+  - The unsolved-favouring weight fixed the whole-answer form's dead state on one-digit levels (it stalled at level 2 in preflight 2 and now covers levels 0–4), but per-token is still ahead on multiplication, and the whole-answer `af` run sat at 2% on B1.
+  - The entropy floor shows no clear effect under strict answers: per-token with and without it are within noise of each other (one seed without).
+  - Waste is 12% in every run.
+- **Retention dips are routine and recover.** In both per-token seeds retention fell to about 0.6 at its lowest and 18% of steps were below 0.90, mostly in the first 1M rollouts; both ended at 0.99.
+- **The tracker's retention is optimistic.** A solved problem is only re-checked through the 10% rehearsal share, so forgetting shows late. Final exhaustive greedy accuracy on copy-1-digit was 0.70 (seed 0) and 0.90 (seed 1) while the tracker still listed that level at 1.00 and 0.90 coverage. Other one-digit levels were 0.93–1.00 greedy.
+- **Throughput:** 0.070M rollouts a minute per per-token run with eight sharing (update 1.1 s, generation 0.5 s per step). At that rate 60M rollouts takes about 14 hours, not the 7–9 I estimated from the six-run job. Five of these eight were slower whole-answer runs, so eight per-token runs should be somewhat faster.
+- **Decision: launch held until preflight 4 ends (about 06:08Z).** The rule is met on the two runs it names, but those ran 2.9M rollouts on the multiplication-first order. The local run of the actual launch order went to 7.6M and ended at 0.87 (0.73 at the last step). Preflight 4 has two seeds of the launch config at about 8M rollouts. If both meet the same rule there, I launch without further input; if not, the numbers go to the owner. The owner was told at 05:12Z and can override either way.
+
+### 2026-12-07 05:52Z: Local run of the candidate fix (`both`): no better, and slower
+- RTX 3050 alone, 45 minutes, `B:s:0:both` (launch config plus +(1 − b) on all-right groups), commit 6fdcd7e. Files: `results/phase1/local-pfB4/`.
+- 2,199 steps and 4.50M rollouts, against 3,726 steps and 7.63M for the launch config in the same time: training on the all-right groups as well makes each step slower.
+- Per rollout it is slightly behind: B1 mastered at 3.87M (launch config 3.09M), B2 at 4.08M (3.19M).
+- Retention is no steadier: last tenth 0.865, lowest 0.67, 14% of steps below 0.90; stuck 0 at the end, 2 at most.
+- Exhaustive greedy accuracy at 4.5M rollouts: copy-1-digit 1.00, the four one-digit ± levels 0.73–0.83, B1 0.91, B2 0.91, B3 0.67, B4 0.84. The launch config at 4.7M: 0.30, 0.67, 0.67, 0.85, 0.76, then 0.80, 0.93, 0.91, 0.88.
+- So reinforcing solved answers does not remove the wobble. Not adopting it. Preflight 4's `both` and `both25` seeds will show whether that holds on otachi.
+- **Greedy accuracy on old levels wobbles throughout the launch-config run** (exhaustive eval every 5 minutes, levels 0–4): 0.78–0.96 at 0.7M, 0.70–1.00 at 1.8M, 0.50–0.93 at 2.9M, 0.86–1.00 at 3.8M, 0.30–0.85 at 4.7M, 0.40–0.98 at 5.7M, 0.80–1.00 at 6.8M, 0.64–0.87 at 7.6M. Meanwhile new levels keep arriving: B6 (2d ± 2d, no carry) was at 0.81 greedy by 7.6M.
+- Open question, not resolved: the tracker's sampled coverage for the same levels reads 0.96–1.00 while greedy at offset 0 reads 0.73–0.83. Training draws digit offsets 0–23 per rollout and evaluation fixes offset 0 (finding 17 of the brief). A model trained for a few million rollouts may be less even across offsets than run 1's weights were. The exhaustive eval at one offset may therefore overstate forgetting; the tracker, which re-checks solved problems rarely, may understate it. An eval across offsets would settle it; left for the post-run analysis.
+
+### 2026-12-07 05:54Z: Offsets are not the cause: the forgetting is real and the tracker lags
+- Scratchpad `offdiag.py`: final weights of the two local runs, every problem of levels 0–9 of the add-first list, greedy, strict, at each digit offset 0–23.
+  - Launch config (7.6M rollouts): mean accuracy across offsets 0.71, 0.88, 0.84, 0.63, 0.74 on the five one-digit levels and 0.77, 0.91, 0.94, 0.90, 0.79 on B1–B5. The spread across offsets is at most 0.14 (B1) and usually 0.03–0.08.
+  - `both` (4.5M rollouts): 1.00, 0.70, 0.75, 0.75, 0.75, then 0.90, 0.90, 0.69, 0.79, 0.01. Spread at most 0.12.
+- So the open question from the last entry is settled. Offset 0 is representative; greedy accuracy on old levels really is 0.63–0.88 at the end of these runs while the tracker lists them at 0.96–1.00 coverage.
+- Why the tracker lags: a solved problem is revisited only through the 10% rehearsal share. With about 2,200 solved problems that is one visit every 170 steps or so, and its estimate moves by 0.3 per visit.
+- Consequence for the launch rule: `ret` in the logs overstates what is kept once two-digit levels are open. For preflight 4 I will report both the tracker's retention and the exhaustive greedy accuracy on levels the run had mastered.
+
+### 2026-12-07 06:45Z: Preflight 4 results (job 8b3e6f62): launch config is borderline on the owner's rule; `both25` is ahead
+- Job exit 0, six runs exit 0, none respawned. `results/phase1/job-8b3e6f62/` (results.tar.gz sha256 24a48708…, verified; runstats.json). Unpacked in scratchpad `pf4_x/`. About 4.0–4.5M rollouts per run (0.09–0.10M a minute each with six sharing; GPU 95%).
+- Note: the session was interrupted and restarted between the download (06:18Z) and this entry; nothing was launched in between.
+- "Greedy on mastered levels" = exhaustive greedy accuracy at the end, pooled over the problems of every level the run had mastered. "Tracker" = `ret`, mean over the last tenth.
+
+| Run | Levels mastered | Tracker retention | Lowest | Stuck at end | Greedy on mastered levels |
+|---|---|---|---|---|---|
+| B-s-s0 (launch config) | 8 | 0.882 | 0.48 | 0 | 0.941 |
+| B-s-s1 (launch config) | 5 | 0.947 | 0.71 | 0 | 0.890 |
+| B-s-s0-both | 6 | 0.965 | 0.64 | 1 | 0.847 |
+| B-s-s1-both | 9 | 0.812 | 0.64 | 0 | 0.906 |
+| B-s-s0-both25 | 12 | 0.929 | 0.41 | 0 | 0.972 |
+| B-s-s1-both25 | 9 | 0.696 | 0.51 | 0 | 0.943 |
+
+- Greedy accuracy per level at the end (levels 0–10 of the add-first list: five one-digit levels, then B1–B6):
+  - launch s0: 0.90 0.95 0.92 0.88 0.90 | 0.93 0.97 0.99 0.94 0.76 0.02
+  - launch s1: 0.70 0.93 0.92 0.86 0.89 | 0.74 0.75 0.16 0.03 0.00 0.03
+  - both25 s0: 0.50 1.00 0.93 0.89 0.91 | 0.94 0.99 0.97 0.98 0.99 0.97
+  - both25 s1: 0.70 1.00 0.99 0.77 0.88 | 0.48 0.99 1.00 0.98 0.95 0.99
+- **Owner's rule (both seeds keep ≥ 90% and have ≤ 2 stuck):**
+  - Launch config: stuck passes (0, 0). Retention passes on one measure per seed and misses the other: s0 0.882 tracker / 0.941 greedy; s1 0.947 tracker / 0.890 greedy. Not a clean pass, so not launched.
+  - `both25`: passes on greedy in both seeds (0.972, 0.943) and fails on the tracker in one (0.929, 0.696).
+  - `both` (10% rehearsal): fails on either measure in one seed. Matches the local run.
+- Reading:
+  - The two measures disagree in both directions. The tracker lags on solved problems, and it also counts a problem as solved only at 90% sampled success, which is stricter than greedy. Greedy on mastered levels is the measure the brief's success criteria use.
+  - `both25` got furthest: all of B1–B6 at 0.94–0.99 greedy in one seed and five of six in the other, within 4.4M rollouts. The launch config reached B4–B5 in one seed and B2 in the other.
+  - Seed-to-seed spread is large (5 against 8 levels for the launch config), so two seeds do not rank the variants firmly.
+- Decision passed to the owner: launch with `both25`, launch as is, or hold.
+
+### 2026-12-07 07:02Z: otachi allocation renewed; preflight 4 weights deleted
+- `owner_renew` on `c5732654-341a-44e5-90e4-f7c15a8d8553` with hours = 36, at the owner's request. `hours` counts from the time of the call, not from the start of the allocation: `ends_at` moved from 1796663705 (2026-12-07 17:15Z) to 1796756514 (2026-12-08 19:02Z).
+- Job 8b3e6f62: its 6 final weights deleted from Grotto (all confirmed).
+- Launch decision still open: I asked the owner to choose between `both25`, the current config and holding; they wanted to clarify first.
+
+### 2026-12-07 07:09Z: Phase 2 launched on otachi: jobs f3404393 (A + B) and 4414424d (C + D)
+- Owner's decision (about 07:00Z): launch `both25`.
+- Code: commit 789bc3e. Arms B, C, D: `zv_mode='both'`, `zv_sat='token'`, `fr_split=(0.60, 0.25, 0.15)`, `fr_weight='unsolved'`, coverage unlocks, per-level entropy floor, stall-open at 5M rollouts, strict answers, add-first level order (`bridge_add` for B and D, `v5_add` for C). Arm A: v5 algorithm and level list, strict answers, 5e-4, no scratchpad. Smoke test of all four arms at this commit: scratchpad `smk12/`.
+- Bundle: 48,056 bytes, sha256 89fc6bbf…, file id `354030e8-0add-4b15-a7f3-1427670bda23`.
+- **Job 1** `f3404393-0e27-4181-8161-f3e3d513af41`: `--deadline 2026-12-08T03:30:00Z --runs A:s:0,A:m:0,B:s:0,B:s:1,B:s:2,B:m:0,B:m:1,B:m:2 --rollout-budget 60000000 --export-mib 60`, timeout 75,600 s.
+- **Job 2** `4414424d-e606-4e2a-8782-0817fc68cb61`, queued behind job 1: `--deadline 2026-12-08T18:00:00Z --runs C:s:0,C:s:1,C:m:0,C:m:1,D:nt:0 --rollout-budget 60000000 --export-mib 60`, timeout 86,400 s.
+- Allocation `c5732654` runs to 2026-12-08 19:02Z.
+- Expected length: at about 0.07–0.10M rollouts a minute per run, job 1 needs roughly 10–15 hours and job 2 roughly 8–12; nt is the slow one and may stop on the deadline instead of the budget.
+- Caveats to carry into the analysis:
+  - **Arm A's schedules follow the clock** (as the brief specifies) with a horizon of about 20 hours, but A stops on the 60M budget after about 7 hours. Its learning rate will never decay and its entropy target will stay above about 0.19. Arm B's schedules follow rollouts and complete.
+  - `both25` was chosen on two seeds at about 4M rollouts, where seed-to-seed spread was large. Old levels may still wobble.
+  - Checkpoints are not exported, so a crash loses weights (metrics and evals survive in the 30-minute `results.tar.gz`).
+- Not polling. One start check, then post-hoc analysis.
+
+### 2026-12-07 07:12Z: Branch pushed to GitHub
+- `git push -u origin next-run-signal-fix`: 39 commits ahead of `main`, tip 0-next (the launch log entry). Checked first that no tracked file holds a transfer token or a personal address.
+- `main` is unchanged; no pull request opened.

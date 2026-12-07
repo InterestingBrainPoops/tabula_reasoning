@@ -1,0 +1,92 @@
+C:\Users\donut\AppData\Local\Temp\claude\s\928851040440\scratchpad\bench\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:307: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:84.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+C:\Users\donut\AppData\Local\Temp\claude\s\928851040440\scratchpad\bench\.venv\Lib\site-packages\torch\nn\modules\module.py:1370: UserWarning: expandable_segments not supported on this platform (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\c10/cuda/CUDAAllocatorConfig.h:39.)
+  return t.to(
+[B-s-s0] params=1,792,704 commit=5973ef6 cfg={'prompts_per_step': 128, 'group': 16, 'minibatches': 2, 'clip_lo': 0.2, 'clip_hi': 0.28, 'ent_coef': 0.003, 'ent_decay_frac': 0.4, 'warmup_steps': 30, 'lr_decay_start': 0.8, 'wd': 0.01, 'grad_clip': 1.0, 'pos_off_max': 128, 'dig_off_max': 24, 'temperature': 1.0, 'max_ans': 24, 'min_scratch': 0, 'tok_per_micro': 49152, 'unlock_thresh': 0.75, 'unlock_min': 1500, 'stall_rollouts': 3000000, 'stall_thresh': 0.55, 'ans_ent_coef0': 0.01, 'ans_ent_target0': 0.25, 'ans_ent_target1': 0.08, 'ans_ent_lr': 0.05, 'ans_ent_cmin': 0.001, 'ans_ent_cmax': 0.5, 'sample_every': 20, 'ckpt_every': 240, 'snap_every': 300, 'probe_every': 180, 'transcript_every': 240, 'eval_n': 48, 'eval_n_mid': 16, 'levels': 'bridge', 'skip_signal_free': True, 'sched': 'rollouts', 'rollout_budget': 60000000, 'vec_prompt': True, 'zv_mode': 'neg_only', 'zv_weight': 0.25, 'zv_b': (0.1, 0.5), 'sampler': 'variance', 'unlock': 'coverage', 'ans_ent_scope': 'level', 'loss_norm': 'token', 'scratch_weight': 1.0, 'fr_alpha': 0.3, 'fr_eps': 0.02, 'fr_split': (0.75, 0.1, 0.15), 'fr_track_max': 5000, 'fr_bucket_init': 4000, 'fr_stuck_visits': 50, 'fr_entry_n': 2000, 'fr_probe_cov': 0.8, 'fr_master_cov': 0.95, 'fr_confirm_every': 50, 'fr_bucket_min_rollouts': 20000, 'fr_stall_rollouts': 2000000, 'gshare_every': 25, 'level_eval_every': 300, 'level_eval_n': 512, 'd': 192, 'L': 4, 'H': 6, 'budget': 0, 'lr': 0.0005}
+[B-s-s0] step 0 entry L0 copy 1-digit pass_rate=0.011
+[B-s-s0] step 0 t=2s top=L0 r=0.011 keep=0.17 wgv=0.010 mixed=0.17 right=0.00 wrong=0.83 stuck=0 scr=0.0 ent=2.360 gen=0.21s train=0.62s
+[B-s-s0] step 25 probe L1 a+b 1d no carry coverage=0.900
+[B-s-s0] step 25 t=7s top=L0 r=0.927 keep=0.71 wgv=0.064 mixed=0.71 right=0.29 wrong=0.00 stuck=0 scr=0.0 ent=0.251 gen=0.05s train=0.08s
+[B-s-s0] step 26 mastered L0 copy 1-digit coverage=1.000 greedy=1.000
+[B-s-s0] step 26 open L1 a+b 1d no carry 
+[B-s-s0] step 50 t=13s top=L1 r=0.704 keep=0.41 wgv=0.050 mixed=0.41 right=0.37 wrong=0.23 stuck=0 scr=0.0 ent=0.167 gen=0.05s train=0.14s
+[B-s-s0] step 75 t=17s top=L1 r=0.397 keep=0.12 wgv=0.007 mixed=0.12 right=0.33 wrong=0.55 stuck=1 scr=0.0 ent=0.147 gen=0.12s train=0.14s
+[B-s-s0] step 100 t=23s top=L1 r=0.843 keep=0.08 wgv=0.007 mixed=0.08 right=0.77 wrong=0.15 stuck=0 scr=0.0 ent=0.067 gen=0.04s train=0.08s
+[B-s-s0] step 125 t=27s top=L1 r=0.846 keep=0.14 wgv=0.011 mixed=0.14 right=0.73 wrong=0.13 stuck=0 scr=0.0 ent=0.085 gen=0.05s train=0.09s
+[B-s-s0] step 150 t=31s top=L1 r=0.384 keep=0.16 wgv=0.011 mixed=0.16 right=0.23 wrong=0.60 stuck=4 scr=0.0 ent=0.296 gen=0.10s train=0.23s
+[B-s-s0] step 175 t=38s top=L1 r=0.288 keep=0.16 wgv=0.013 mixed=0.16 right=0.17 wrong=0.67 stuck=2 scr=0.0 ent=0.338 gen=0.06s train=0.21s
+[B-s-s0] step 200 t=44s top=L1 r=0.398 keep=0.01 wgv=0.000 mixed=0.01 right=0.39 wrong=0.60 stuck=0 scr=0.0 ent=0.476 gen=0.10s train=0.22s
+[B-s-s0] step 225 t=50s top=L1 r=0.386 keep=0.66 wgv=0.111 mixed=0.66 right=0.09 wrong=0.25 stuck=4 scr=0.0 ent=0.537 gen=0.10s train=0.30s
+[B-s-s0] step 250 t=57s top=L1 r=0.370 keep=0.09 wgv=0.007 mixed=0.09 right=0.31 wrong=0.60 stuck=8 scr=0.0 ent=0.503 gen=0.14s train=0.32s
+[B-s-s0] step 275 t=67s top=L1 r=0.401 keep=0.04 wgv=0.002 mixed=0.04 right=0.40 wrong=0.56 stuck=9 scr=0.0 ent=0.425 gen=0.09s train=0.19s
+[B-s-s0] step 277 probe L2 a+b 1d coverage=0.800
+[B-s-s0] step 300 t=72s top=L1 r=0.624 keep=0.02 wgv=0.001 mixed=0.02 right=0.60 wrong=0.38 stuck=7 scr=0.0 ent=0.222 gen=0.07s train=0.15s
+[B-s-s0] step 325 t=78s top=L1 r=0.688 keep=0.00 wgv=0.000 mixed=0.00 right=0.69 wrong=0.31 stuck=3 scr=0.0 ent=0.241 gen=0.09s train=0.12s
+[B-s-s0] step 350 t=83s top=L1 r=0.675 keep=0.03 wgv=0.004 mixed=0.03 right=0.65 wrong=0.32 stuck=3 scr=0.0 ent=0.419 gen=0.10s train=0.15s
+[B-s-s0] step 375 t=90s top=L1 r=0.625 keep=0.01 wgv=0.000 mixed=0.01 right=0.62 wrong=0.38 stuck=11 scr=0.0 ent=0.300 gen=0.10s train=0.16s
+[B-s-s0] step 400 t=95s top=L1 r=0.617 keep=0.01 wgv=0.000 mixed=0.01 right=0.61 wrong=0.38 stuck=20 scr=0.0 ent=0.066 gen=0.06s train=0.13s
+[B-s-s0] step 425 t=99s top=L1 r=0.921 keep=0.01 wgv=0.000 mixed=0.01 right=0.91 wrong=0.08 stuck=22 scr=0.0 ent=0.164 gen=0.08s train=0.15s
+[B-s-s0] step 450 t=109s top=L1 r=0.641 keep=0.00 wgv=0.000 mixed=0.00 right=0.64 wrong=0.36 stuck=20 scr=0.0 ent=0.227 gen=0.23s train=0.18s
+[B-s-s0] step 475 t=120s top=L1 r=0.632 keep=0.01 wgv=0.000 mixed=0.01 right=0.62 wrong=0.37 stuck=24 scr=0.0 ent=0.225 gen=0.25s train=0.28s
+[B-s-s0] step 500 t=131s top=L1 r=0.703 keep=0.00 wgv=0.000 mixed=0.00 right=0.70 wrong=0.30 stuck=35 scr=0.0 ent=0.495 gen=0.25s train=0.14s
+[B-s-s0] step 525 t=138s top=L1 r=0.632 keep=0.01 wgv=0.000 mixed=0.01 right=0.62 wrong=0.37 stuck=28 scr=0.0 ent=0.162 gen=0.21s train=0.19s
+[B-s-s0] step 550 t=146s top=L1 r=0.733 keep=0.02 wgv=0.001 mixed=0.02 right=0.72 wrong=0.27 stuck=15 scr=0.0 ent=0.467 gen=0.30s train=0.19s
+[B-s-s0] step 575 t=155s top=L1 r=0.641 keep=0.00 wgv=0.000 mixed=0.00 right=0.64 wrong=0.36 stuck=16 scr=0.0 ent=0.489 gen=0.18s train=0.13s
+[B-s-s0] step 600 t=162s top=L1 r=0.578 keep=0.00 wgv=0.000 mixed=0.00 right=0.58 wrong=0.42 stuck=22 scr=0.0 ent=0.225 gen=0.10s train=0.10s
+[B-s-s0] step 625 t=167s top=L1 r=0.672 keep=0.00 wgv=0.000 mixed=0.00 right=0.67 wrong=0.33 stuck=20 scr=0.0 ent=0.103 gen=0.09s train=0.13s
+[B-s-s0] step 650 t=172s top=L1 r=0.625 keep=0.01 wgv=0.000 mixed=0.01 right=0.62 wrong=0.38 stuck=22 scr=0.0 ent=0.255 gen=0.10s train=0.16s
+[B-s-s0] step 675 t=185s top=L1 r=0.664 keep=0.00 wgv=0.000 mixed=0.00 right=0.66 wrong=0.34 stuck=30 scr=0.0 ent=0.443 gen=0.38s train=0.17s
+[B-s-s0] step 700 t=196s top=L1 r=0.555 keep=0.02 wgv=0.004 mixed=0.02 right=0.55 wrong=0.44 stuck=40 scr=0.0 ent=0.467 gen=0.25s train=0.28s
+[B-s-s0] step 725 t=207s top=L1 r=0.672 keep=0.00 wgv=0.000 mixed=0.00 right=0.67 wrong=0.33 stuck=34 scr=0.0 ent=0.462 gen=0.25s train=0.16s
+[B-s-s0] step 750 t=218s top=L1 r=0.648 keep=0.00 wgv=0.000 mixed=0.00 right=0.65 wrong=0.35 stuck=27 scr=0.0 ent=0.448 gen=0.24s train=0.17s
+[B-s-s0] step 775 t=229s top=L1 r=0.648 keep=0.00 wgv=0.000 mixed=0.00 right=0.65 wrong=0.35 stuck=33 scr=0.0 ent=0.375 gen=0.26s train=0.17s
+[B-s-s0] step 800 t=241s top=L1 r=0.641 keep=0.01 wgv=0.000 mixed=0.01 right=0.64 wrong=0.35 stuck=34 scr=0.0 ent=0.214 gen=0.28s train=0.27s
+[B-s-s0] step 825 t=252s top=L1 r=0.602 keep=0.00 wgv=0.000 mixed=0.00 right=0.60 wrong=0.40 stuck=39 scr=0.0 ent=0.304 gen=0.25s train=0.19s
+[B-s-s0] step 850 t=263s top=L1 r=0.602 keep=0.00 wgv=0.000 mixed=0.00 right=0.60 wrong=0.40 stuck=40 scr=0.0 ent=0.152 gen=0.24s train=0.19s
+[B-s-s0] step 875 t=275s top=L1 r=0.703 keep=0.00 wgv=0.000 mixed=0.00 right=0.70 wrong=0.30 stuck=40 scr=0.0 ent=0.215 gen=0.24s train=0.17s
+[B-s-s0] step 900 t=286s top=L1 r=0.577 keep=0.02 wgv=0.001 mixed=0.02 right=0.56 wrong=0.42 stuck=37 scr=0.0 ent=0.166 gen=0.25s train=0.31s
+[B-s-s0] step 925 t=297s top=L1 r=0.633 keep=0.00 wgv=0.000 mixed=0.00 right=0.63 wrong=0.37 stuck=38 scr=0.0 ent=0.181 gen=0.27s train=0.18s
+[B-s-s0] step 950 t=318s top=L1 r=0.623 keep=0.02 wgv=0.002 mixed=0.02 right=0.61 wrong=0.38 stuck=40 scr=0.0 ent=0.419 gen=0.26s train=0.28s
+[B-s-s0] step 975 t=329s top=L1 r=0.672 keep=0.00 wgv=0.000 mixed=0.00 right=0.67 wrong=0.33 stuck=41 scr=0.0 ent=0.255 gen=0.25s train=0.17s
+[B-s-s0] step 1000 t=340s top=L1 r=0.656 keep=0.00 wgv=0.000 mixed=0.00 right=0.66 wrong=0.34 stuck=42 scr=0.0 ent=0.472 gen=0.26s train=0.16s
+[B-s-s0] step 1025 t=350s top=L1 r=0.555 keep=0.00 wgv=0.000 mixed=0.00 right=0.55 wrong=0.45 stuck=41 scr=0.0 ent=0.417 gen=0.14s train=0.11s
+[B-s-s0] step 1050 t=357s top=L1 r=0.672 keep=0.00 wgv=0.000 mixed=0.00 right=0.67 wrong=0.33 stuck=47 scr=0.0 ent=0.415 gen=0.16s train=0.11s
+[B-s-s0] step 1075 t=363s top=L1 r=0.664 keep=0.00 wgv=0.000 mixed=0.00 right=0.66 wrong=0.34 stuck=38 scr=0.0 ent=0.445 gen=0.19s train=0.11s
+[B-s-s0] step 1100 t=373s top=L1 r=0.656 keep=0.00 wgv=0.000 mixed=0.00 right=0.66 wrong=0.34 stuck=39 scr=0.0 ent=0.362 gen=0.25s train=0.17s
+[B-s-s0] step 1125 t=384s top=L1 r=0.664 keep=0.00 wgv=0.000 mixed=0.00 right=0.66 wrong=0.34 stuck=35 scr=0.0 ent=0.465 gen=0.26s train=0.17s
+[B-s-s0] step 1150 t=395s top=L1 r=0.656 keep=0.00 wgv=0.000 mixed=0.00 right=0.66 wrong=0.34 stuck=42 scr=0.0 ent=0.373 gen=0.26s train=0.17s
+[B-s-s0] step 1175 t=405s top=L1 r=0.625 keep=0.00 wgv=0.000 mixed=0.00 right=0.62 wrong=0.38 stuck=43 scr=0.0 ent=0.434 gen=0.14s train=0.12s
+[B-s-s0] step 1200 t=411s top=L1 r=0.664 keep=0.00 wgv=0.000 mixed=0.00 right=0.66 wrong=0.34 stuck=48 scr=0.0 ent=0.400 gen=0.19s train=0.11s
+[B-s-s0] step 1225 t=418s top=L1 r=0.625 keep=0.00 wgv=0.000 mixed=0.00 right=0.62 wrong=0.38 stuck=47 scr=0.0 ent=0.442 gen=0.13s train=0.12s
+[B-s-s0] step 1250 t=426s top=L1 r=0.687 keep=0.01 wgv=0.001 mixed=0.01 right=0.68 wrong=0.31 stuck=44 scr=0.0 ent=0.410 gen=0.13s train=0.16s
+[B-s-s0] step 1275 t=433s top=L1 r=0.648 keep=0.00 wgv=0.000 mixed=0.00 right=0.65 wrong=0.35 stuck=47 scr=0.0 ent=0.425 gen=0.16s train=0.12s
+[B-s-s0] step 1286 stall L1 a+b 1d no carry coverage=0.836
+[B-s-s0] step 1300 t=441s top=L1 r=0.617 keep=0.00 wgv=0.000 mixed=0.00 right=0.62 wrong=0.38 stuck=48 scr=0.0 ent=0.351 gen=0.24s train=0.19s
+[B-s-s0] step 1325 t=453s top=L1 r=0.695 keep=0.00 wgv=0.000 mixed=0.00 right=0.70 wrong=0.30 stuck=37 scr=0.0 ent=0.428 gen=0.29s train=0.16s
+[B-s-s0] step 1350 t=463s top=L1 r=0.609 keep=0.00 wgv=0.000 mixed=0.00 right=0.61 wrong=0.39 stuck=34 scr=0.0 ent=0.460 gen=0.15s train=0.11s
+[B-s-s0] step 1375 t=470s top=L1 r=0.640 keep=0.02 wgv=0.001 mixed=0.02 right=0.62 wrong=0.36 stuck=37 scr=0.0 ent=0.269 gen=0.11s train=0.16s
+[B-s-s0] step 1400 t=476s top=L1 r=0.617 keep=0.01 wgv=0.000 mixed=0.01 right=0.61 wrong=0.38 stuck=38 scr=0.0 ent=0.340 gen=0.11s train=0.18s
+[B-s-s0] step 1425 t=482s top=L1 r=0.617 keep=0.00 wgv=0.000 mixed=0.00 right=0.62 wrong=0.38 stuck=37 scr=0.0 ent=0.184 gen=0.09s train=0.11s
+[B-s-s0] step 1450 t=488s top=L1 r=0.594 keep=0.00 wgv=0.000 mixed=0.00 right=0.59 wrong=0.41 stuck=35 scr=0.0 ent=0.448 gen=0.14s train=0.11s
+[B-s-s0] step 1475 t=498s top=L1 r=0.641 keep=0.00 wgv=0.000 mixed=0.00 right=0.64 wrong=0.36 stuck=41 scr=0.0 ent=0.442 gen=0.25s train=0.16s
+[B-s-s0] step 1500 t=507s top=L1 r=0.680 keep=0.00 wgv=0.000 mixed=0.00 right=0.68 wrong=0.32 stuck=51 scr=0.0 ent=0.466 gen=0.18s train=0.12s
+[B-s-s0] step 1525 t=514s top=L1 r=0.870 keep=0.36 wgv=0.026 mixed=0.36 right=0.54 wrong=0.10 stuck=57 scr=0.0 ent=0.321 gen=0.12s train=0.17s
+[B-s-s0] step 1550 t=520s top=L1 r=0.617 keep=0.00 wgv=0.000 mixed=0.00 right=0.62 wrong=0.38 stuck=48 scr=0.0 ent=0.334 gen=0.13s train=0.10s
+[B-s-s0] step 1575 t=525s top=L1 r=0.654 keep=0.02 wgv=0.002 mixed=0.02 right=0.63 wrong=0.34 stuck=46 scr=0.0 ent=0.142 gen=0.09s train=0.17s
+[B-s-s0] step 1600 t=530s top=L1 r=0.703 keep=0.00 wgv=0.000 mixed=0.00 right=0.70 wrong=0.30 stuck=38 scr=0.0 ent=0.264 gen=0.10s train=0.11s
+[B-s-s0] step 1625 t=538s top=L1 r=0.742 keep=0.00 wgv=0.000 mixed=0.00 right=0.74 wrong=0.26 stuck=41 scr=0.0 ent=0.462 gen=0.26s train=0.13s
+[B-s-s0] step 1650 t=550s top=L1 r=0.695 keep=0.00 wgv=0.000 mixed=0.00 right=0.70 wrong=0.30 stuck=38 scr=0.0 ent=0.373 gen=0.24s train=0.16s
+[B-s-s0] step 1675 t=561s top=L1 r=0.648 keep=0.00 wgv=0.000 mixed=0.00 right=0.65 wrong=0.35 stuck=45 scr=0.0 ent=0.414 gen=0.25s train=0.17s
+[B-s-s0] step 1700 t=573s top=L1 r=0.663 keep=0.02 wgv=0.001 mixed=0.02 right=0.65 wrong=0.34 stuck=40 scr=0.0 ent=0.253 gen=0.24s train=0.26s
+[B-s-s0] step 1725 t=584s top=L1 r=0.623 keep=0.01 wgv=0.001 mixed=0.01 right=0.62 wrong=0.38 stuck=44 scr=0.0 ent=0.375 gen=0.26s train=0.28s
+[B-s-s0] step 1750 t=595s top=L1 r=0.672 keep=0.00 wgv=0.000 mixed=0.00 right=0.67 wrong=0.33 stuck=40 scr=0.0 ent=0.284 gen=0.25s train=0.17s
+[B-s-s0] step 1775 t=607s top=L1 r=0.609 keep=0.00 wgv=0.000 mixed=0.00 right=0.61 wrong=0.39 stuck=44 scr=0.0 ent=0.283 gen=0.27s train=0.17s
+[B-s-s0] step 1800 t=627s top=L1 r=0.656 keep=0.00 wgv=0.000 mixed=0.00 right=0.66 wrong=0.34 stuck=40 scr=0.0 ent=0.299 gen=0.25s train=0.17s
+[B-s-s0] step 1825 t=638s top=L1 r=0.625 keep=0.00 wgv=0.000 mixed=0.00 right=0.62 wrong=0.38 stuck=44 scr=0.0 ent=0.193 gen=0.25s train=0.19s
+[B-s-s0] step 1850 t=649s top=L1 r=0.602 keep=0.00 wgv=0.000 mixed=0.00 right=0.60 wrong=0.40 stuck=45 scr=0.0 ent=0.253 gen=0.25s train=0.19s
+[B-s-s0] step 1875 t=659s top=L1 r=0.664 keep=0.00 wgv=0.000 mixed=0.00 right=0.66 wrong=0.34 stuck=41 scr=0.0 ent=0.344 gen=0.11s train=0.11s
+[B-s-s0] step 1900 t=665s top=L1 r=0.586 keep=0.00 wgv=0.000 mixed=0.00 right=0.59 wrong=0.41 stuck=44 scr=0.0 ent=0.247 gen=0.09s train=0.09s
+[B-s-s0] step 1925 t=672s top=L1 r=0.710 keep=0.01 wgv=0.000 mixed=0.01 right=0.70 wrong=0.29 stuck=40 scr=0.0 ent=0.334 gen=0.13s train=0.17s
+[B-s-s0] step 1950 t=677s top=L1 r=0.679 keep=0.02 wgv=0.001 mixed=0.02 right=0.66 wrong=0.32 stuck=42 scr=0.0 ent=0.115 gen=0.10s train=0.16s
+[B-s-s0] step 1975 t=682s top=L1 r=0.685 keep=0.03 wgv=0.002 mixed=0.03 right=0.66 wrong=0.31 stuck=40 scr=0.0 ent=0.132 gen=0.09s train=0.14s
+[B-s-s0] done: steps=1983 rollouts=4061184 top=L1

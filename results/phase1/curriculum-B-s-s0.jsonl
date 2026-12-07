@@ -1,0 +1,8 @@
+{"step":0,"t":1.0765974521636963,"rollouts":2048,"kind":"entry","level":0,"name":"copy 1-digit","rollouts_level":2048,"pass_rate":0.01123046875,"warn":true}
+{"step":25,"t":7.372253179550171,"rollouts":53248,"kind":"probe","level":1,"name":"a+b 1d no carry","coverage":0.9}
+{"step":26,"t":7.5954554080963135,"rollouts":55296,"kind":"mastered","level":0,"name":"copy 1-digit","coverage":1.0,"rollouts_level":54992,"greedy":1.0}
+{"step":26,"t":7.5954554080963135,"rollouts":55296,"kind":"open","level":1,"unlocked":1,"name":"a+b 1d no carry","forced":false}
+{"step":27,"t":7.764368057250977,"rollouts":57344,"kind":"entry","level":1,"name":"a+b 1d no carry","rollouts_level":2176,"pass_rate":0.14338235294117646,"warn":false}
+{"step":277,"t":67.0755124092102,"rollouts":569344,"kind":"probe","level":2,"name":"a+b 1d","coverage":0.8}
+{"step":280,"t":67.66033482551575,"rollouts":575488,"kind":"entry","level":2,"name":"a+b 1d","rollouts_level":2464,"pass_rate":0.39163961038961037,"warn":false}
+{"step":1286,"t":435.7822675704956,"rollouts":2635776,"kind":"stall","level":1,"name":"a+b 1d no carry","coverage":0.8363636363636363}
