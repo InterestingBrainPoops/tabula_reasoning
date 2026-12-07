@@ -1,47 +1,47 @@
 # STATUS
 
-Short current-state handoff. Details and history are in `LOG.md`; working rules and Grotto facts are in `CLAUDE.md`. The old run-1 timeline that used to live here is in `LOG.md` and in git (`git show c277d1a:STATUS.md`).
+Short current-state handoff. Details and history are in `LOG.md`; working rules and Grotto facts are in `CLAUDE.md`.
 
-Last updated: 2026-12-07 03:10Z.
+Last updated: 2026-12-07 07:25Z.
 
-## Run 1: done
-- Job a230c6d5 (v5), 9.07 h of RL on otachi, exit 0. Data: `results/main/` (results.tar.gz, final weights, Grotto history, level eval).
-- Results page published and corrected on 2026-12-07: https://claude.ai/artifact/EMsd7MEahzWG5jpQ9F7fmt (version `1796612184-4018`, private).
-- Reading: the runs were starved of learning signal (under 1% of rollouts in mixed groups). Level 7 accuracy is the one-digit share of that level. No model used its scratchpad.
-- Grotto: run-1 weights deleted, otachi allocation returned. No allocation is held right now.
+## Now: phase 2 of run 2 is running on otachi
+- **Job 1** `f3404393-0e27-4181-8161-f3e3d513af41`: A:s:0, A:m:0, B:s:0–2, B:m:0–2. Started about 07:09Z, all eight runs training at the 5-minute check. Stops at 60M rollouts per run or 2026-12-08 03:30Z. Expect 13–17 hours (B-s about 0.076M rollouts a minute, B-m about 0.06M).
+- **Job 2** `4414424d-e606-4e2a-8782-0817fc68cb61`, queued behind job 1: C:s:0–1, C:m:0–1, D:nt:0. Stops at 60M rollouts per run or 2026-12-08 18:00Z.
+- Code: commit 789bc3e (bundle file `354030e8-0add-4b15-a7f3-1427670bda23`). Allocation `c5732654-341a-44e5-90e4-f7c15a8d8553` on otachi runs to 2026-12-08 19:02Z.
+- Do not poll. When a job ends: list artifacts, download `results.tar.gz` (scratchpad `ft/dl.py`), verify the hash, run `tools/runstats.py`, delete the `.pt` outputs from Grotto after downloading the final weights.
 
-## Run 2: in progress
-Plan: `Arithmetic from scratch next-run handoff brief.md`. Branch `next-run-signal-fix` (not pushed).
+## Launch configuration ("both25")
+- Arms B, C, D: strict answers; per-token saturation-aware push on all-wrong groups; all-right groups reinforced; sampling weight (1 − p̂) with shares 60% unsolved / 25% rehearsal / 15% probe; coverage unlocks; stall-open after 5M rollouts without a coverage gain; per-level entropy floor; add-first level order (B and D `bridge_add`, C `v5_add`).
+- Arm A: v5 algorithm and level list with strict answers, 5e-4, no scratchpad.
+- All arms: one learning rate 5e-4, no scratchpad, 60M-rollout budget.
 
-**Done**
-- Brief checked against the logs and weights; it holds (LOG 02:52Z).
-- Code: changes 0–6 behind flags, arms A / B / C / D / F0, tracker and frontier sampler, bridge levels B1–B6, signal metrics, hourly level and exhaustive evals, arm / seed / rollout-budget plumbing.
-- Tools: `tools/gate1.py`, `tools/runstats.py`, `tools/offset_eval.py`, `src/sup_control.py`.
-- Phase 0 step 4: accuracy does not vary with digit offset (`results/phase0/offset_eval.json`).
-- Results page narrative corrected and republished.
+## What the preflights established (LOG 03:10Z–06:50Z, 2026-12-07)
+- The push as first specified (advantage −b) vanishes on confident wrong answers. The saturation-aware form works; raising the weight on the old form only adds noise.
+- The whole-answer form of the push fails: the model escapes into 24-digit answers whose probability, and so gradient, is near zero.
+- Change 0 alone deadlocks (96% of minibatches skipped). It is only safe next to a working push.
+- Strict answers are fine. Padded answers had inflated every earlier entropy number.
+- The launch family learns two-digit answers from scratch: B1 mastered with a 0.0% entry pass rate; in preflight 4 one `both25` seed had B1–B6 at 94–99% greedy within 4.4M rollouts. One-digit multiplication reached 85–98% coverage in 2.9M rollouts (run 1: 73–76% after 96M).
+- Old levels wobble (greedy 65–100%) while new ones are learned. `both25` kept 97% and 94% greedy accuracy on mastered levels in its two seeds; the plain push kept 94% and 89%.
+- The tracker's retention (`ret`) lags and uses a stricter threshold than greedy. Judge retention by the exhaustive greedy eval on mastered levels.
+- Gate 0 passed: supervised control 99.8–100% on every level; digit offsets cost 2× the updates and do not change accuracy.
 
-**Gate 1: not passed**
-- Local preflight of B:s:0 failed every check (`results/phase1/`, LOG 03:10Z). Level 1 stopped at 84% coverage with up to 58 stuck problems; mixed share 0.9%.
-- Cause: softmax saturation. The zero-variance push is proportional to (1 − p), so it vanishes on confidently wrong answers. Adam's memory of large mixed-group steps shrinks it further.
-- Also found: models pad correct answers with extra zeros, which inflates measured answer entropy (LOG 03:10Z). Not changed; needs the owner's call.
+## Caveats for the analysis
+- Arm A's schedules follow the clock (about a 20-hour horizon) but A stops on the rollout budget after about 7 hours, so its learning rate never decays. Arm B's schedules follow rollouts.
+- `both25` was chosen on two seeds at about 4M rollouts with large seed-to-seed spread.
+- Checkpoints are not exported from the job; a crash loses weights but not metrics or evals.
+- Arm A is not a strict rerun of run 1 (5e-4, no scratchpad, strict answers).
 
-**In progress**
-- Supervised control (phase 0 step 3) running locally: `results/phase0/supcontrol-off{24,1}.log`.
-- Preflight variants for the RTX 5090, side by side: larger `zv_weight`, and a saturation-aware zero-variance push. Not launched yet.
+## After the jobs
+1. Analyse against the brief's success criteria: levels 0–6 at 99% exhaustive greedy in every seed; two-digit + and − with real two-digit operands at 90% greedy in at least two of three seeds; rollouts to master each level with the spread across seeds.
+2. Extend `tools/extract.py` and the results page as listed in the brief ("Results page updates"), keeping run 1's data keys; republish.
+3. Clean up Grotto and return the allocation.
+4. Phase 3 scratchpad pilot starts only if phase 2 meets its success criteria.
 
-**Next, in order**
-1. Add the preflight variants and torch install-on-start to `run_sweep.py`; launch on the 5090; confirm it starts.
-2. Read the results with `tools/gate1.py`; repeat until Gate 1 passes.
-3. Phase 0 step 1 (arm F0, 10 minutes) and a timing job on one Spark (one run alone, then seven together) to set the rollout budget.
-4. Phase 2 overnight on otachi and knifehead: A ×2, B ×6, C ×4, D ×1 (13 runs, about 9 hours). Check the start, then leave it.
-5. Download, extend `tools/extract.py` and the page as listed in the brief, republish, clean up Grotto.
-6. Phase 3 scratchpad pilot, only if phase 2 meets its success criteria.
+## Repo
+- `main` holds everything up to the launch (merge commit `c76c9d9`). Work continues on `next-run-signal-fix`. The GitHub CLI is not installed here, so merges are done locally.
 
-## Owner decisions, 2026-12-07 (03:25Z message)
-- Padded answers are rejected in every arm, control included (`canonical_answers`). Entropy numbers before this are contaminated, finding 14 of the brief included.
-- Change 1 uses the saturation-aware push, applied to the whole answer (`zv_sat='answer'`), even if a larger weight on the old form also passes.
-- Gate 1 gains a retention check: problems once solved must stay solved.
-- Arm A is therefore not a strict rerun of run 1 (5e-4, no scratchpad, strict answers).
+## Run 1 (done)
+- Job a230c6d5, results in `results/main/`. Results page: https://claude.ai/artifact/EMsd7MEahzWG5jpQ9F7fmt (narrative corrected 2026-12-07).
 
 ## Paths
-- Scratchpad: `C:\Users\donut\AppData\Local\Temp\claude\s\928851040440\scratchpad` (`bench/.venv` torch venv, `ft/` transfer helpers, `main_x/` unpacked run-1 results, `pfB_work/` local preflight, `secs.py` render check). It can be cleared by a reboot.
+- Scratchpad: `C:\Users\donut\AppData\Local\Temp\claude\s\928851040440\scratchpad` (`bench/.venv` torch venv, `ft/` transfer helpers, `pf1_x`–`pf4_x` unpacked preflights, `pfB*_work` local runs, `secs.py` render check). It can be cleared by a reboot.

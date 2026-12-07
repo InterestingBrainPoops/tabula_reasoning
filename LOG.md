@@ -871,3 +871,10 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 ### 2026-12-07 07:13Z: Branch merged into main and pushed
 - The owner asked for a PR or a merge. The GitHub CLI (`gh`) is not installed here (`gh: command not found` in Git Bash, not on the Windows PATH), so no pull request was opened.
 - Merged locally with a merge commit: `git merge --no-ff next-run-signal-fix` → `c76c9d9` on `main`, pushed (`c277d1a..c76c9d9`). The 40 branch commits are kept as they are. The working branch was fast-forwarded to the same commit and pushed.
+
+### 2026-12-07 07:17Z: Job 1 (f3404393) started cleanly; left to run
+- Start check at the job's 5-minute status line (07:14:53Z on its clock): all eight runs in the RL phase, none respawned in the lines read.
+  - A-s 0.99M rollouts, A-m 0.83M (about 0.2M and 0.17M a minute).
+  - B-s 0.38M, 0.42M, 0.38M (about 0.076M a minute); B-m 0.29M, 0.30M, 0.26M (about 0.06M a minute).
+- At these rates the B-s runs reach 60M in about 13 hours and the B-m runs in about 17, sooner once arm A finishes and frees GPU time. The deadline (03:30Z on 8 December) leaves about 20 hours.
+- STATUS.md rewritten for the handoff. No further polling; analysis after the jobs end.
