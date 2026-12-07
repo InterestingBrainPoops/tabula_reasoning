@@ -1,0 +1,45 @@
+"""Pack src/*.py (LF bytes) -> tar.gz -> base64 -> parts of <= 8000 bytes for files_upload_text.
+Writes bundle/bundle.partNN and bundle/manifest.json (name, sha256, size). Verifies round-trip."""
+import base64, glob, hashlib, io, json, os, sys, tarfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'src')
+OUT = os.path.join(ROOT, 'bundle')
+PART = 8000
+
+
+def main():
+    files = sorted(glob.glob(os.path.join(SRC, '*.py')))
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode='w:gz', compresslevel=9) as tf:
+        for f in files:
+            data = open(f, 'rb').read().replace(b'\r\n', b'\n')
+            ti = tarfile.TarInfo(os.path.basename(f))
+            ti.size = len(data)
+            ti.mtime = 0
+            tf.addfile(ti, io.BytesIO(data))
+    raw = buf.getvalue()
+    b64 = base64.b64encode(raw)
+    parts = [b64[i:i + PART] for i in range(0, len(b64), PART)]
+    os.makedirs(OUT, exist_ok=True)
+    for old in glob.glob(os.path.join(OUT, 'bundle.part*')):
+        os.remove(old)
+    man = []
+    for i, p in enumerate(parts):
+        name = f'bundle.part{i:02d}'
+        with open(os.path.join(OUT, name), 'wb') as f:
+            f.write(p)
+        man.append(dict(name=name, sha256=hashlib.sha256(p).hexdigest(), size=len(p)))
+    # round-trip check
+    back = base64.b64decode(b''.join(open(os.path.join(OUT, m['name']), 'rb').read() for m in man))
+    with tarfile.open(fileobj=io.BytesIO(back), mode='r:gz') as tf:
+        for f in files:
+            assert tf.extractfile(os.path.basename(f)).read() == open(f, 'rb').read().replace(b'\r\n', b'\n')
+    json.dump(dict(files=[os.path.basename(f) for f in files], tar_sha256=hashlib.sha256(raw).hexdigest(),
+                   parts=man), open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)
+    print(json.dumps(man, indent=1))
+    print('tar.gz bytes', len(raw), 'parts', len(parts), file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()

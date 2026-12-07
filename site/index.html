@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arithmetic from scratch</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a lab report from an overnight experiment, read by the person who ran it
+   IDEA a scientific plate: six specimens (models) measured on one ruler, figures with leader-line notes
+   PICTURE the curriculum ladder: each run's highest unlocked level climbing over the night
+   COLOUR white / ink #10131a, carmine for emphasis, prussian for the sequential scale; six fixed run hues
+   TYPE Literata (display + text), IBM Plex Mono for transcripts
+   LAYOUT laptop: finding + ladder across the top, run cards beneath; phone: title, ladder, cards, stacked sections */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaee);--ink2:light-dark(#555b66,#9aa1ad);
+--rule:light-dark(#e3e5e9,#262b33);--panel:light-dark(#f6f7f9,#161a21);--car:light-dark(#c1121f,#ff5a5f);--pru:light-dark(#0b4f8a,#6aa9e6);
+--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);
+--c4:light-dark(#f2a600,#d28e05);--c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);
+--good:#0aac23;--bad:#dc3c3d}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+h1{font-size:clamp(30px,4.2vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h2{font-size:28px;line-height:1.1;letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--pru)}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.band+.band{border-top:1px solid var(--rule)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:18px;color:var(--ink2);max-width:70ch}
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);padding:8px max(5vw,16px);display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center}
+.nav .links{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:14px}
+.nav .links a{text-decoration:none;color:var(--ink2)}
+.nav .links a:hover{color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.chip{font:600 13px/1 Literata,serif;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 10px 7px 8px;min-height:32px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip[aria-pressed=false]{opacity:.45}
+.chip[aria-pressed=false] i{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--ink2)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:start}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:16px}
+.card{border:1px solid var(--rule);border-radius:6px;padding:10px 12px;background:var(--bg)}
+.card .nm{display:flex;gap:6px;align-items:center;font-weight:700}
+.card .nm i{width:10px;height:10px;border-radius:50%}
+.card .big{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.card .sm{font-size:13px;color:var(--ink2)}
+.fig{position:relative;min-height:300px}
+.fig.tall{min-height:420px}
+.fig.short{min-height:200px}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Literata,serif;fill:var(--ink2)}
+svg .lbl{paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.mult{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px 22px}
+.mult .fig{min-height:190px}
+.cap{font-size:14px;color:var(--ink2);margin:4px 0 0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0 14px;font-size:14px}
+.ctl label{display:inline-flex;gap:6px;align-items:center}
+select,input[type=search],input[type=number]{font:16px Literata,serif;color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:6px;padding:6px 8px;min-height:40px}
+button.b{font:600 14px Literata,serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;min-height:40px;cursor:pointer}
+button.b:focus-visible,select:focus-visible,input:focus-visible,.chip:focus-visible{outline:2px solid var(--pru);outline-offset:2px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--ink2)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.heat th.n{text-align:center}
+.heat td.v{text-align:center;font-variant-numeric:tabular-nums;min-width:52px;white-space:nowrap}
+.tag{font-size:12px;border-radius:4px;padding:1px 6px;border:1px solid var(--rule);white-space:nowrap}
+.tag.ood{border-color:var(--car);color:var(--car)}
+.seg{display:flex;height:16px;border-radius:3px;overflow:hidden;gap:2px;background:var(--bg)}
+.seg span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink2);margin:6px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-2px}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 9px;font-size:13px;line-height:1.35;box-shadow:0 2px 10px rgba(0,0,0,.12);z-index:4;white-space:nowrap;display:none}
+.tip b{font-weight:600}
+.tr{border:1px solid var(--rule);border-radius:6px;padding:10px 12px;margin:0 0 10px}
+.tr .hd{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:14px}
+.tr .ex{font:600 16px "IBM Plex Mono",monospace}
+.tr .ok{color:var(--good);font-weight:700}
+.tr .no{color:var(--bad);font-weight:700}
+.tr pre{font:13px/1.45 "IBM Plex Mono",monospace;margin:6px 0 0;padding:6px 8px;background:var(--panel);border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tr .k{font-size:12px;color:var(--ink2)}
+.muted{color:var(--ink2)}
+details summary{cursor:pointer;font-weight:600}
+.loading{color:var(--ink2);font-size:14px}
+.note{border-left:3px solid var(--car);padding:4px 0 4px 12px;margin:10px 0;max-width:72ch}
+@media(max-width:900px){.hero,.grid2,.grid3{grid-template-columns:minmax(0,1fr)}.nav{position:static}.nav .links{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;padding-bottom:4px}.nav .links a{flex:none}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 4px}.chips{margin-left:0}.fig.tall{min-height:340px}}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Sections">
+  <div class="links">
+    <a href="#top">Overview</a><a href="#size">Size</a><a href="#curriculum">Curriculum</a><a href="#dynamics">Training</a><a href="#thinking">Thinking</a><a href="#emergence">Emergence</a><a href="#generalization">Generalization</a><a href="#control">Think vs no-think</a><a href="#errors">Errors</a><a href="#transcripts">Transcripts</a><a href="#evolution">Over training</a><a href="#grotto">Job charts</a><a href="#notes">Methods</a>
+  </div>
+  <label style="font-size:14px;display:inline-flex;gap:6px;align-items:center">x axis <select id="xmode"><option value="time">hours</option><option value="step">steps</option></select></label>
+  <div class="chips" id="chips" aria-label="Show runs"></div>
+</nav>
+
+<header class="band" id="top"><div class="wrap hero">
+  <div>
+    <h1 id="headline">Teaching tiny transformers arithmetic with reward alone</h1>
+    <p class="lede" id="lede">Six models were trained overnight from random weights, with no pretraining, no worked examples and no supervised data. Each could write freely in a scratchpad before answering, and was rewarded only when its final answer was exactly right.</p>
+    <p class="cap" id="dataline"></p>
+  </div>
+  <div>
+    <h3>Curriculum level reached over the night</h3>
+    <div class="fig tall" id="ladder"></div>
+    <p class="cap">Highest unlocked level of the 21-level curriculum, plotted against hours of RL or training steps (switch at the top). A level unlocks once its pass rate (EMA) stays at or above 75%. Hover to read the level name.</p>
+  </div>
+</div><div class="wrap"><div class="cards" id="cards"></div></div></header>
+
+<section class="band" id="size"><div class="wrap">
+  <h2 id="size-h">Accuracy against model size</h2>
+  <p>What each final model can do, level by level: greedy accuracy on 512 fresh problems per curriculum level (L0–L12), computed after the job from the downloaded final weights (<code>tools/level_eval.py</code>). Levels past each run's dashed frontier were never trained on.</p>
+  <div class="ctl"><label>Thinking budget <select id="lv-budget"><option value="train">training budget</option><option value="0">0 (no scratch)</option><option value="2x">2× training budget</option></select></label></div>
+  <div class="grid2">
+    <div><div class="fig" id="lvlacc"></div><p class="cap" id="lvlacc-cap">Dots are levels; the line joins them only to guide the eye. The no-think control (nt) has no scratchpad, so it is the same at every budget.</p></div>
+    <div class="scroll"><table id="lvltab"></table></div>
+  </div>
+  <h3 style="margin-top:18px">On the evaluation grid</h3>
+  <p>Final greedy accuracy on the evaluation grid at each run's training thinking budget. In-distribution cells match what training could reach (up to 6 operations, 3 digits, nesting depth 2); out-of-distribution cells go further. The no-think control (nt) is drawn hollow.</p>
+  <div class="grid2">
+    <div><div class="fig" id="sizechart"></div><div class="legend"><span><i style="background:var(--ink)"></i>in-distribution mean</span><span><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--ink2)"></i>out-of-distribution mean</span></div></div>
+    <div class="scroll"><table id="sizetab"></table></div>
+  </div>
+</div></section>
+
+<section class="band" id="curriculum"><div class="wrap">
+  <h2>Curriculum progress</h2>
+  <p>Every level unlock, with its time, step and the pass-rate estimate that triggered it. Unlocks marked <span class="tag ood">forced</span> came from the stall failsafe (3M rollouts on one level with EMA at or above 0.55) rather than mastery.</p>
+  <div class="ctl"><label>Run <select id="cur-run"></select></label><label>Show <select id="cur-what"><option value="lvl_reward">pass rate per level</option><option value="lvl_share">share of rollouts per level</option><option value="lvl_scratch">scratch length per level</option><option value="ema">curriculum EMA</option></select></label></div>
+  <div class="grid2">
+    <div><div class="fig tall" id="curheat"></div><p class="cap" id="curheat-cap">Each row is a curriculum level; each column is a slice of training time. Blank means no rollouts at that level yet.</p></div>
+    <div class="scroll" style="max-height:470px;overflow-y:auto"><table id="curtab"></table></div>
+  </div>
+</div></section>
+
+<section class="band" id="dynamics"><div class="wrap">
+  <h2>Reward, entropy and loss</h2>
+  <p>Bin-averaged per-step training statistics for every run, plotted against hours of RL. Toggle runs with the chips at the top. <b>keep</b> is the fraction of GRPO groups whose rewards differed: only those carry a learning signal.</p>
+  <div class="mult" id="mult"></div>
+</div></section>
+
+<section class="band" id="thinking"><div class="wrap">
+  <h2 id="think-h">Scratchpad length</h2>
+  <p>Mean scratch tokens per sampled rollout (temperature 1) over training, and how it varies with difficulty. Thinking is free: there is no length penalty, only a 256-token budget.</p>
+  <div class="grid2">
+    <div><h3>Scratch tokens per rollout</h3><div class="fig" id="scr-time"></div></div>
+    <div><h3>Empty and truncated scratchpads</h3><div class="fig" id="scr-empty"></div><p class="cap">Solid: share of rollouts with an empty scratchpad. Thin: share that hit the budget and were cut off.</p></div>
+  </div>
+  <div class="ctl"><label>Run <select id="think-run"></select></label></div>
+  <div class="grid2">
+    <div><h3>Greedy scratch length by difficulty on the fixed probe set</h3><div class="fig tall" id="scr-probe"></div><p class="cap">The same 32 problems per level (and 6 out-of-distribution groups), solved greedily every few minutes. Rows run from easy (top) to hard.</p></div>
+    <div><h3>What the scratchpad is made of</h3><div class="fig tall" id="tokmix"></div><div class="legend" id="tokleg"></div><p class="cap">Token classes in sampled scratchpads over time.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="emergence"><div class="wrap">
+  <h2 id="emer-h">Emergence probe</h2>
+  <p>For multi-step problems, the probe asks what fraction of the problem's intermediate results (every internal node of the expression tree, excluding the final answer) appear verbatim as numbers in the scratchpad. Chance is the same score measured against the intermediates of a different, random problem. A real reasoning trace should beat chance by a wide margin.</p>
+  <div class="mult" id="emer"></div>
+  <h3 style="margin-top:18px">Probe score per evaluation cell (final, training budget)</h3>
+  <div class="scroll"><table id="emertab" class="heat"></table></div>
+</div></section>
+
+<section class="band" id="generalization"><div class="wrap">
+  <h2>Generalization grid</h2>
+  <p>Greedy accuracy per evaluation cell. Rows marked <span class="tag ood">OOD</span> are outside the training distribution: more operations, more digits, deeper nesting.</p>
+  <div class="ctl"><label>Checkpoint <select id="g-phase"><option value="final">final</option><option value="mid">mid-training</option></select></label><label>Thinking budget <select id="g-budget"><option value="train">training budget</option><option value="2x">2× budget</option><option value="0">0 (no thinking)</option></select></label></div>
+  <div class="scroll"><table id="gtab" class="heat"></table></div>
+  <div class="grid3" style="margin-top:22px">
+    <div><h3>By number of operations</h3><div class="fig short" id="g-ops"></div></div>
+    <div><h3>By operand digits</h3><div class="fig short" id="g-dig"></div></div>
+    <div><h3>By nesting depth</h3><div class="fig short" id="g-dep"></div></div>
+  </div>
+</div></section>
+
+<section class="band" id="control"><div class="wrap">
+  <h2 id="ctl-h">Think vs no-think, and thinking budget</h2>
+  <p>The three 10.6M runs differ only in the scratchpad: <b>l</b> may think freely, <b>lk</b> must write at least 32 scratch tokens, <b>nt</b> answers immediately. Right: each thinking run evaluated with its scratchpad removed (budget 0), at its training budget, and at twice that.</p>
+  <div class="grid2">
+    <div><h3>Same size, with and without a scratchpad</h3><div id="dumb"></div></div>
+    <div><h3>Accuracy by thinking budget</h3><div class="fig" id="budget"></div><p class="cap" id="budget-cap">Mean in-distribution accuracy (solid) and out-of-distribution accuracy (thin) at each budget, final checkpoint.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="errors"><div class="wrap">
+  <h2>Error analysis</h2>
+  <p>Every final evaluation answer, classified. <b>one digit</b> and <b>several digits</b> are answers of the right length with digits wrong; digit positions count from the units digit (0).</p>
+  <div class="ctl"><label>Checkpoint <select id="e-phase"><option value="final">final</option><option value="mid">mid-training</option></select></label><label>Thinking budget <select id="e-budget"><option value="train">training budget</option><option value="2x">2× budget</option><option value="0">0</option></select></label></div>
+  <div class="legend" id="eleg"></div>
+  <div id="ekinds"></div>
+  <div class="grid3" style="margin-top:18px">
+    <div><h3>Error rate by digit position</h3><div class="fig short" id="e-pos"></div><p class="cap">Among right-length answers. Position 0 is the units digit.</p></div>
+    <div><h3>Accuracy by answer length</h3><div class="fig short" id="e-len"></div></div>
+    <div><h3>How far off: log₁₀ |answer − truth|</h3><div class="fig short" id="e-mag"></div></div>
+  </div>
+  <h3 style="margin-top:18px">Accuracy on problems containing each operator</h3>
+  <div class="scroll"><table id="e-ops" class="heat"></table></div>
+</div></section>
+
+<section class="band" id="transcripts"><div class="wrap">
+  <h2>Transcripts</h2>
+  <p>Sampled training rollouts (temperature 1), greedy transcripts on fresh problems taken every few minutes, and evaluation answers. The scratchpad is shown as humans read numbers and, below it, in the raw least-significant-digit-first form the model actually writes (<code>~</code> is the minus sign).</p>
+  <div class="ctl">
+    <label>Run <select id="t-run"></select></label>
+    <label>Source <select id="t-src"><option value="">all</option><option value="train">training samples</option><option value="greedy">greedy snapshots</option><option value="eval-mid">eval, mid</option><option value="eval-final">eval, final</option></select></label>
+    <label>Level / cell <select id="t-lvl"><option value="">all</option></select></label>
+    <label>Result <select id="t-c"><option value="">all</option><option value="1">correct</option><option value="0">wrong</option></select></label>
+    <label>Sort <select id="t-sort"><option value="step">training time</option><option value="-step">latest first</option><option value="-sl">longest scratch</option></select></label>
+    <label><input type="search" id="t-q" placeholder="Search expression or scratch" aria-label="Search"></label>
+  </div>
+  <p class="cap" id="t-count"></p>
+  <div id="t-list"></div>
+  <div class="ctl"><button class="b" id="t-prev">Previous page</button><button class="b" id="t-next">Next page</button></div>
+</div></section>
+
+<section class="band" id="evolution"><div class="wrap">
+  <h2>How transcripts changed over training</h2>
+  <p>Greedy transcripts at one curriculum level, in training order, one snapshot per row. Watch the scratchpad grow, collapse or settle into a pattern.</p>
+  <div class="ctl"><label>Run <select id="v-run"></select></label><label>Level <select id="v-lvl"></select></label></div>
+  <div class="scroll"><table id="v-tab"></table></div>
+</div></section>
+
+<section class="band" id="grotto"><div class="wrap">
+  <h2>Grotto job page charts</h2>
+  <p>The live scalars the job reported to the Grotto job page, as returned by <code>metrics_history</code>, plotted against wall-clock time (UTC).</p>
+  <div class="mult" id="gmult"></div>
+</div></section>
+
+<section class="band" id="notes"><div class="wrap">
+  <h2>Methods and run log</h2>
+  <div id="story"></div>
+  <h3 style="margin-top:16px">Runs</h3>
+  <div class="scroll"><table id="cfgtab"></table></div>
+  <h3 style="margin-top:16px">Curriculum levels</h3>
+  <div class="scroll"><table id="levtab"></table></div>
+  <div id="logs" style="margin-top:16px"></div>
+</div></section>
+
+<div class="tip" id="tip"></div>
+<script src="story.js"></script>
+<script>
+{
+const RUNS = ['xs', 's', 'm', 'l', 'nt', 'lk'];
+const COL = {xs: 'var(--c1)', s: 'var(--c2)', m: 'var(--c3)', l: 'var(--c4)', nt: 'var(--c5)', lk: 'var(--c6)'};
+const DESC = {xs: 'free scratchpad', s: 'free scratchpad', m: 'free scratchpad', l: 'free scratchpad', nt: 'no scratchpad (control)', lk: 'at least 32 scratch tokens'};
+const D = {};
+const on = new Set();
+const draws = [];
+const tip = document.getElementById('tip');
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const pct = (x, d = 0) => x == null ? '–' : (100 * x).toFixed(d) + '%';
+const fmtP = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : (n / 1e3).toFixed(0) + 'k';
+const hrs = t => t / 3600;
+let xmode = 'time';
+const fH = v => (v > 0 && v < 1) ? (v * 60).toFixed(0) + ' min' : v.toFixed(v % 1 ? 1 : 0) + ' h';
+let runs = [];
+
+function store(k, v) { try { localStorage.setItem('arith-' + k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem('arith-' + k); } catch (e) { return null; } }
+function resolved(el, v) { const d = document.createElement('i'); d.style.color = v; el.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }
+
+function niceTicks(lo, hi, n) {
+  if (!(hi > lo)) { hi = lo + 1; }
+  const span = hi - lo, step0 = span / Math.max(1, n), mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function fmtNum(v) {
+  if (v == null) return '–';
+  const a = Math.abs(v);
+  if (a === 0) return '0';
+  if (a >= 1e4) return (v / 1e3).toFixed(0) + 'k';
+  if (a >= 100) return v.toFixed(0);
+  if (a >= 1) return v.toFixed(2).replace(/\.?0+$/, '');
+  if (a >= 0.001) return v.toPrecision(2);
+  return v.toExponential(1);
+}
+function showTip(box, x, y, html) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  const r = box.getBoundingClientRect();
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let left = r.left + window.scrollX + x + 14, top = r.top + window.scrollY + y - th - 8;
+  if (left + tw > window.scrollX + document.documentElement.clientWidth - 8) left = r.left + window.scrollX + x - tw - 14;
+  if (top < window.scrollY + 60) top = r.top + window.scrollY + y + 16;
+  tip.style.left = Math.max(4, left) + 'px'; tip.style.top = top + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+
+/* line chart: series [{name, color, x[], y[], width?, dash?, label?}] */
+function lineChart(box, opt) {
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const draw = () => {
+    const ser = opt.series().filter(s => s.x.length);
+    box.innerHTML = '';
+    const W = box.clientWidth, H = box.clientHeight;
+    if (!W || !H) return;
+    const s = document.createElementNS(svgNS, 'svg');
+    box.appendChild(s);
+    if (!ser.length) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">no data</text>`; return; }
+    const m = {l: 46, r: opt.rpad ?? 14, t: 10, b: 26};
+    let xs = [], ys = [];
+    ser.forEach(q => { q.x.forEach((v, i) => { if (q.y[i] != null && isFinite(q.y[i])) { xs.push(v); ys.push(q.y[i]); } }); });
+    if (!xs.length) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">no data</text>`; return; }
+    let x0 = opt.xmin ?? Math.min(...xs), x1 = opt.xmax ?? Math.max(...xs);
+    let y0 = opt.ymin ?? Math.min(0, ...ys), y1 = opt.ymax ?? Math.max(...ys);
+    if (opt.ylog) { y0 = Math.max(1e-6, Math.min(...ys.filter(v => v > 0))); y1 = Math.max(y0 * 10, y1); }
+    if (y1 === y0) y1 = y0 + 1;
+    if (x1 === x0) x1 = x0 + 1;
+    const fx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r);
+    const fy = opt.ylog ? v => m.t + (1 - (Math.log10(v) - Math.log10(y0)) / (Math.log10(y1) - Math.log10(y0))) * (H - m.t - m.b)
+                        : v => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+    let g = '';
+    const nyt = H < 220 ? 3 : 5;
+    const yt = opt.ylog ? niceTicks(Math.floor(Math.log10(y0)), Math.ceil(Math.log10(y1)), nyt).map(e => 10 ** e).filter(v => v >= y0 * .999 && v <= y1 * 1.001) : niceTicks(y0, y1, nyt);
+    yt.forEach(v => { const Y = fy(v); g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y}" y2="${Y}" stroke="var(--rule)"/><text x="${m.l - 6}" y="${Y + 4}" text-anchor="end">${esc(opt.fmtY ? opt.fmtY(v) : fmtNum(v))}</text>`; });
+    const xt = opt.xticks || niceTicks(x0, x1, W < 520 ? 3 : 6);
+    xt.forEach(v => { const X = fx(v); g += `<text x="${X}" y="${H - 6}" text-anchor="middle">${esc(opt.fmtX ? opt.fmtX(v) : fmtNum(v))}</text>`; });
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="var(--ink2)" stroke-width=".6"/>`;
+    ser.forEach(q => {
+      let d = '', pen = false, py = null;
+      q.x.forEach((v, i) => {
+        const yv = q.y[i];
+        if (yv == null || !isFinite(yv) || (opt.ylog && yv <= 0)) { pen = false; return; }
+        const X = fx(v).toFixed(1), Y = fy(Math.min(y1, Math.max(y0, yv))).toFixed(1);
+        if (opt.step && pen) d += `H${X}V${Y}`; else d += (pen ? 'L' : 'M') + X + ',' + Y;
+        pen = true; py = Y;
+      });
+      g += `<path d="${d}" fill="none" stroke="${q.color}" stroke-width="${q.width ?? 2}" ${q.dash ? `stroke-dasharray="${q.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round" ${q.opacity ? `opacity="${q.opacity}"` : ''}/>`;
+      if (q.dots) q.x.forEach((v, i) => { if (q.y[i] != null) g += `<circle cx="${fx(v)}" cy="${fy(q.y[i])}" r="4" fill="${q.hollow ? 'var(--bg)' : q.color}" stroke="${q.color}" stroke-width="2"/>`; });
+    });
+    if (opt.annot) g += opt.annot(fx, fy, W, H, m);
+    g += `<line id="xh" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink2)" stroke-width=".8" style="display:none"/>`;
+    s.innerHTML = g;
+    const xh = s.querySelector('#xh');
+    s.onpointermove = ev => {
+      const r = s.getBoundingClientRect(), px = ev.clientX - r.left;
+      const xv = x0 + (px - m.l) / (W - m.l - m.r) * (x1 - x0);
+      if (px < m.l - 4 || px > W - m.r + 4) { hideTip(); xh.style.display = 'none'; return; }
+      const rows = [];
+      ser.forEach(q => {
+        if (q.notip) return;
+        let lo = 0, hi = q.x.length - 1;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (q.x[mid] < xv) lo = mid; else hi = mid; }
+        const i = Math.abs(q.x[lo] - xv) < Math.abs(q.x[hi] - xv) ? lo : hi;
+        if (q.y[i] == null) return;
+        rows.push(`<div><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${q.color};margin-right:5px"></i>${esc(q.name)}: <b>${esc(opt.fmtTip ? opt.fmtTip(q.y[i], q, i) : fmtNum(q.y[i]))}</b>${q.extra ? ' ' + esc(q.extra(i)) : ''}</div>`);
+      });
+      xh.setAttribute('x1', px); xh.setAttribute('x2', px); xh.style.display = '';
+      showTip(box, px, ev.clientY - r.top, `<div class="muted">${esc(opt.fmtXTip ? opt.fmtXTip(xv) : (opt.fmtX ? opt.fmtX(xv) : fmtNum(xv)))}</div>` + rows.join(''));
+    };
+    s.onpointerleave = () => { hideTip(); xh.style.display = 'none'; };
+  };
+  const ro = new ResizeObserver(draw);
+  ro.observe(box);
+  draws.push(draw);
+  return draw;
+}
+
+/* heatmap on canvas: rows x cols, val(r,c) -> number|null in [0, vmax] */
+function heatmap(box, opt) {
+  const draw = () => {
+    const o = opt();
+    box.innerHTML = '';
+    const W = box.clientWidth, H = box.clientHeight;
+    if (!W || !H) return;
+    const cv = document.createElement('canvas'), dpr = window.devicePixelRatio || 1;
+    cv.width = W * dpr; cv.height = H * dpr;
+    box.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    ctx.scale(dpr, dpr);
+    if (!o || !o.rows.length || !o.ncols) { ctx.fillStyle = resolved(box, 'var(--ink2)'); ctx.fillText('no data', W / 2 - 20, H / 2); return; }
+    const m = {l: Math.min(150, W * .32), r: 8, t: 6, b: 24};
+    const cw = (W - m.l - m.r) / o.ncols, rh = (H - m.t - m.b) / o.rows.length;
+    const lo = resolved(box, 'var(--panel)'), ink = resolved(box, 'var(--ink2)');
+    const hi = [11, 79, 138], dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+    const c0 = dark ? [30, 40, 56] : [222, 235, 248], c1 = dark ? [120, 185, 245] : hi;
+    for (let r = 0; r < o.rows.length; r++) for (let c = 0; c < o.ncols; c++) {
+      const v = o.val(r, c);
+      if (v == null) continue;
+      const f = Math.max(0, Math.min(1, v / o.vmax));
+      ctx.fillStyle = `rgb(${c0.map((a, k) => Math.round(a + (c1[k] - a) * f)).join(',')})`;
+      ctx.fillRect(m.l + c * cw, m.t + r * rh, Math.ceil(cw) + .5, Math.max(1, rh - (rh > 6 ? 1 : 0)));
+    }
+    ctx.fillStyle = ink; ctx.font = `${rh < 13 ? 11 : 13}px Literata, serif`; ctx.textBaseline = 'middle';
+    const every = Math.max(1, Math.ceil(13 / rh));
+    o.rows.forEach((n, r) => { if (r % every === 0) { let t = n; while (ctx.measureText(t).width > m.l - 8 && t.length > 4) t = t.slice(0, -2) + '…'; ctx.fillText(t, 2, m.t + (r + .5) * rh); } });
+    ctx.textBaseline = 'alphabetic';
+    let lastX = -1e9;
+    (o.xticks || []).forEach(([c, t]) => { const X = Math.min(W - 22, Math.max(m.l + 14, m.l + (c + .5) * cw)); if (X - lastX < 56) return; lastX = X; ctx.textAlign = 'center'; ctx.fillText(t, X, H - 6); });
+    ctx.textAlign = 'left';
+    void lo;
+    cv.onpointermove = ev => {
+      const r0 = cv.getBoundingClientRect(), px = ev.clientX - r0.left, py = ev.clientY - r0.top;
+      const c = Math.floor((px - m.l) / cw), r = Math.floor((py - m.t) / rh);
+      if (c < 0 || r < 0 || c >= o.ncols || r >= o.rows.length) { hideTip(); return; }
+      showTip(box, px, py, o.tip(r, c));
+    };
+    cv.onpointerleave = hideTip;
+  };
+  const ro = new ResizeObserver(draw);
+  ro.observe(box);
+  draws.push(draw);
+  return draw;
+}
+
+const XS = R => xmode === 'step' ? D.curves[R].step : D.curves[R].t.map(hrs);
+const fX = v => xmode === 'step' ? (v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'k' : String(Math.round(v))) : fH(v);
+function redraw() { draws.forEach(f => f()); renderTables(); }
+function shown() { return runs.filter(r => on.has(r)); }
+function fillSel(el, items, val) { el.innerHTML = items.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(''); if (val != null) el.value = val; }
+function label(R) { const p = D.summary.runs[R].params; return `${R} ${p ? fmtP(p) : ''}`; }
+function budgetOf(R, which) {
+  const b = D.summary.runs[R].cfg.budget;
+  if (which === '0') return 0;
+  if (b === 0) return which === 'train' ? 0 : null;
+  return which === '2x' ? 2 * b : b;
+}
+function evalSum(R, phase) { return D.summary.runs[R].evals?.[phase]?.summary || null; }
+function cellAcc(R, phase, cell, b) { const s = evalSum(R, phase); const x = s && s[`${cell}@${b}`]; return x ? x : null; }
+function meanAcc(R, phase, b, ind) {
+  const s = evalSum(R, phase); if (!s || b == null) return null;
+  const v = Object.values(s).filter(x => x.budget === b && x.ind === ind && x.axis !== 'mixed').map(x => x.acc);
+  return v.length ? v.reduce((a, c) => a + c, 0) / v.length : null;
+}
+function cells() {
+  const any = runs.map(R => evalSum(R, 'final') || evalSum(R, 'mid')).find(Boolean) || {};
+  const seen = new Map();
+  Object.values(any).forEach(x => { if (!seen.has(x.cell)) seen.set(x.cell, x); });
+  const order = {ops: 0, digits: 1, depth: 2, opkind: 3, mixed: 4};
+  return [...seen.values()].sort((a, b) => (order[a.axis] - order[b.axis]) || (typeof a.val === 'number' ? a.val - b.val : String(a.val).localeCompare(String(b.val))));
+}
+const cellName = c => ({ops: `${c.val} operations`, digits: `${c.val}-digit operands`, depth: `nesting depth ${c.val}`, opkind: `only ${c.val}`, mixed: 'mixed hard (8–10 ops, 4 digits)'}[c.axis] || c.cell);
+function heatBg(v) { if (v == null) return ''; const f = Math.max(0, Math.min(1, v)); return `background:color-mix(in srgb,var(--pru) ${Math.round(8 + 72 * f)}%,var(--bg));color:${f > .55 ? '#fff' : 'var(--ink)'}`; }
+
+/* ---------------- sections */
+function heroCards() {
+  $('cards').innerHTML = runs.map(R => {
+    const r = D.summary.runs[R], st = r.status || {}, top = st.top ?? 0;
+    const acc = meanAcc(R, 'final', budgetOf(R, 'train'), true);
+    const le = D.leveleval?.runs?.[R]?.by_budget?.[String(D.leveleval.runs[R].budget)];
+    let k = -1; if (le) for (const q of le) { if (q.acc >= .75) k = q.level; else break; }
+    const solved = le ? (k < 0 ? 'solves no level at ≥75% greedy' : `solves L0–L${k} at ≥75% greedy`) : `grid ID acc ${pct(acc)}`;
+    return `<div class="card"><div class="nm"><i style="background:${COL[R]}"></i>${esc(R)} <span class="sm">${esc(r.params ? fmtP(r.params) : '')} params</span></div>
+      <div class="big">L${esc(top)}</div><div class="sm">reached: ${esc(r.levels[top] || '')}</div>
+      <div class="sm">${esc(solved)}</div>
+      <div class="sm">${esc(DESC[R])} · ${r.steps.toLocaleString()} steps</div></div>`;
+  }).join('');
+  const p = D.summary.plan || {};
+  $('dataline').textContent = `${D.summary.label === 'preflight' ? 'Preflight data. ' : ''}RL from ${(p.start || '').slice(11, 16)}Z to ${(p.rl_end || '').slice(11, 16)}Z on one DGX Spark (GB10), all runs concurrently, about ${(p.hours_rl || 0).toFixed(1)} h of RL.`;
+}
+function ladder() {
+  const nlev = Math.max(...runs.map(R => D.summary.runs[R].levels.length));
+  lineChart($('ladder'), {
+    series: () => shown().filter(R => D.curves[R]).map(R => ({name: R, color: COL[R], x: XS(R), y: D.curves[R].top, width: 2.5, extra: i => D.summary.runs[R].levels[D.curves[R].top[i]] || ''})),
+    step: true, ymin: 0, ymax: nlev - 1, fmtX: v => fX(v), fmtY: v => 'L' + v, fmtTip: v => 'L' + v,
+    annot: (fx, fy, W) => shown().filter(R => D.curves[R]).map(R => { const c = D.curves[R]; const y = c.top[c.top.length - 1]; const lx = XS(R)[c.top.length - 1]; return `<text class="lbl" x="${Math.min(W - 4, fx(lx) + 4)}" y="${fy(y) + 4}" text-anchor="${fx(lx) > W - 40 ? 'end' : 'start'}" style="fill:var(--ink)">${esc(R)}</text>`; }).join(''),
+    rpad: 34,
+  });
+}
+function sizeSection() {
+  const pts = runs.map(R => ({R, p: D.summary.runs[R].params, id: meanAcc(R, 'final', budgetOf(R, 'train'), true), ood: meanAcc(R, 'final', budgetOf(R, 'train'), false), top: D.summary.runs[R].status?.top ?? 0}));
+  lineChart($('sizechart'), {
+    series: () => pts.filter(q => on.has(q.R) && q.p).flatMap(q => [
+      {name: q.R + ' in-dist', color: COL[q.R], x: [Math.log10(q.p)], y: [q.id], dots: true, hollow: q.R === 'nt', width: 0},
+      {name: q.R + ' OOD', color: COL[q.R], x: [Math.log10(q.p) + .015], y: [q.ood], dots: true, hollow: true, width: 0, opacity: .8}]),
+    ymin: 0, ymax: 1, xmin: 5.6, xmax: 7.2, fmtY: v => pct(v), fmtX: v => fmtP(10 ** v), fmtTip: v => pct(v, 1),
+    annot: (fx, fy) => pts.filter(q => on.has(q.R) && q.p && q.id != null).map(q => `<text class="lbl" x="${fx(Math.log10(q.p)) + 8}" y="${fy(q.id) - 6}">${esc(q.R)}</text>`).join(''),
+  });
+  $('sizetab').innerHTML = `<thead><tr><th>Run</th><th class="n">Params</th><th>Highest level</th><th class="n">In-dist.</th><th class="n">OOD</th><th class="n">Steps</th><th class="n">Rollouts</th></tr></thead><tbody>` +
+    pts.map(q => `<tr><td><span style="color:${COL[q.R]}">●</span> ${esc(q.R)}</td><td class="n">${q.p ? fmtP(q.p) : '–'}</td><td>L${esc(q.top)} ${esc(D.summary.runs[q.R].levels[q.top] || '')}</td><td class="n">${pct(q.id, 1)}</td><td class="n">${pct(q.ood, 1)}</td><td class="n">${D.summary.runs[q.R].steps.toLocaleString()}</td><td class="n">${(D.summary.runs[q.R].rollouts / 1e6).toFixed(1)}M</td></tr>`).join('') + '</tbody>';
+}
+function levelSection() {
+  const LE = D.leveleval; if (!LE) { $('lvlacc').innerHTML = '<p class="cap">Per-level eval not available.</p>'; return; }
+  const sel = $('lv-budget');
+  const rowsFor = R => { const r = LE.runs[R]; if (!r) return null; const b = budgetOf(R, sel.value); const k = b == null ? String(r.budget) : String(b); return r.by_budget[k] || r.by_budget[String(r.budget)]; };
+  const nL = LE.levels.length;
+  lineChart($('lvlacc'), {series: () => runs.filter(R => on.has(R) && LE.runs[R]).map(R => { const rr = rowsFor(R); return {name: R, color: COL[R], x: rr.map(q => q.level), y: rr.map(q => q.acc), dots: true, hollow: R === 'nt', width: 1.4}; }),
+    ymin: 0, ymax: 1, xmin: -.3, xmax: nL - .7, xticks: [...Array(nL).keys()], fmtX: v => 'L' + Math.round(v), fmtY: v => pct(v), fmtTip: v => pct(v, 1),
+    annot: (fx, fy) => runs.filter(R => on.has(R) && LE.runs[R]).map(R => { const t = D.summary.runs[R].status?.top ?? LE.runs[R].top; return t == null ? '' : `<line x1="${fx(t + .5)}" x2="${fx(t + .5)}" y1="${fy(1)}" y2="${fy(0)}" stroke="${COL[R]}" stroke-dasharray="3 4" stroke-width="1.2" opacity=".7"/>`; }).join('')});
+  sel.onchange = () => { draws.forEach(f => f()); levelTable(); };
+  levelTable();
+}
+function levelTable() {
+  const LE = D.leveleval; if (!LE) return;
+  const sel = $('lv-budget');
+  const rowsFor = R => { const r = LE.runs[R]; if (!r) return null; const b = budgetOf(R, sel.value); const k = b == null ? String(r.budget) : String(b); return r.by_budget[k] || r.by_budget[String(r.budget)]; };
+  const nL = LE.levels.length;
+  const cols = [...Array(nL).keys()];
+  const solved = rr => { let k = -1; for (const q of rr) { if (q.acc >= .75) k = q.level; else break; } return k; };
+  $('lvltab').innerHTML = `<thead><tr><th>Level</th>${runs.map(R => `<th class="n"><span style="color:${COL[R]}">●</span> ${esc(R)}</th>`).join('')}</tr></thead><tbody>` +
+    cols.map(i => `<tr><td>L${i} ${esc(LE.levels[i])}</td>${runs.map(R => { const rr = rowsFor(R); const q = rr?.[i]; const top = D.summary.runs[R].status?.top ?? 0; return `<td class="n" style="${heatBg(q?.acc)}${i > top ? ';font-style:italic' : ''}" title="scratch ${q ? q.scratch.toFixed(1) : '–'} tokens, truncated ${q ? pct(q.trunc) : '–'}">${q ? pct(q.acc) : '–'}</td>`; }).join('')}</tr>`).join('') +
+    `<tr><td><b>Levels solved in a row (≥75%)</b></td>${runs.map(R => { const rr = rowsFor(R); const k = rr ? solved(rr) : -1; return `<td class="n"><b>${k < 0 ? 'none' : 'L0–L' + k}</b></td>`; }).join('')}</tr></tbody>`;
+}
+function curriculumSection() {
+  fillSel($('cur-run'), runs.map(R => [R, label(R)]), load('cur-run') || runs[runs.length > 3 ? 2 : 0]);
+  const what = $('cur-what');
+  const draw = heatmap($('curheat'), () => {
+    const R = $('cur-run').value, c = D.curves[R], k = what.value;
+    if (!c) return null;
+    const names = D.summary.runs[R].levels, mat = c[k];
+    const nl = Math.max(...mat.map(r => r.length), 1);
+    const vmax = k === 'lvl_scratch' ? Math.max(1, ...mat.flat().filter(v => v != null)) : 1;
+    const xt = niceTicks(0, hrs(c.t[c.t.length - 1]), 5).map(h => [c.t.findIndex(t => hrs(t) >= h), fH(h)]).filter(([i]) => i >= 0);
+    return {rows: names.slice(0, nl).map((n, i) => `L${i} ${n}`), ncols: mat.length, vmax, xticks: xt,
+      val: (r, col) => mat[col][r] ?? null,
+      tip: (r, col) => `<b>L${r} ${esc(names[r])}</b><div>${hrs(c.t[col]).toFixed(2)} h · step ${c.step[col]}</div><div>${esc(what.selectedOptions[0].text)}: <b>${mat[col][r] == null ? '–' : (k === 'lvl_scratch' ? mat[col][r].toFixed(1) : pct(mat[col][r], 1))}</b></div>`};
+  });
+  $('cur-run').onchange = () => { store('cur-run', $('cur-run').value); draw(); curTable(); };
+  what.onchange = draw;
+  curTable();
+}
+function curTable() {
+  const R = $('cur-run').value, ev = D.summary.runs[R].curriculum;
+  $('curtab').innerHTML = `<thead><tr><th>Level unlocked</th><th class="n">Hours</th><th class="n">Step</th><th class="n">EMA before</th><th class="n">Rollouts on prev.</th></tr></thead><tbody>` +
+    (ev.length ? ev.map(e => `<tr><td>L${e.unlocked} ${esc(e.name)} ${e.forced ? '<span class="tag ood">forced</span>' : ''}</td><td class="n">${hrs(e.t).toFixed(2)}</td><td class="n">${e.step.toLocaleString()}</td><td class="n">${e.ema_prev == null ? '–' : e.ema_prev.toFixed(2)}</td><td class="n">${e.cnt_prev == null ? '–' : e.cnt_prev.toLocaleString()}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">No unlocks.</td></tr>') + '</tbody>';
+}
+const METRICS = [
+  ['reward', 'Mean reward (sampled)', 'share of rollouts exactly right', v => pct(v, 1)],
+  ['frac_keep', 'keep: groups with signal', 'GRPO groups whose 16 rewards were not all equal', v => pct(v, 1)],
+  ['ent_ans', 'Answer-token entropy', 'nats per answer token (v5 floor target dashed)'],
+  ['ent_scr', 'Scratch-token entropy', 'nats per scratch token'],
+  ['c_ans', 'Entropy-floor coefficient', 'adaptive weight on answer entropy', null, true],
+  ['pg', 'Policy-gradient loss', 'clipped surrogate, token mean'],
+  ['clipfrac', 'Clip fraction', 'tokens whose ratio left the clip range', v => pct(v, 1)],
+  ['kl', 'Approx. KL to the rollout policy', 'per token, between old and updated policy'],
+  ['gnorm', 'Gradient norm', 'before clipping at 1.0 (log scale)', null, true],
+  ['lr', 'Learning rate', 'warmup, constant, then decay', null, true],
+  ['ent_coef', 'Scratch entropy bonus', 'decays to 0 over the first 40% of RL'],
+  ['scratch_max', 'Longest scratchpad in the batch', 'tokens'],
+  ['gen_len', 'Generated length', 'longest rollout in the batch, tokens'],
+  ['rps', 'Rollouts per second', 'per run, while sharing the GPU'],
+  ['t_gen', 'Generation time per step', 'seconds'],
+  ['t_train', 'Update time per step', 'seconds'],
+  ['mem', 'Peak GPU memory', 'GiB per process'],
+];
+function dynamics() {
+  const box = $('mult');
+  box.innerHTML = METRICS.map(([k, t, d]) => `<div><h3>${esc(t)}</h3><div class="cap" style="margin:0 0 4px">${esc(d)}</div><div class="fig" id="m-${k}"></div></div>`).join('');
+  METRICS.forEach(([k, , , f, log]) => lineChart($('m-' + k), {
+    series: () => {
+      const s = shown().filter(R => D.curves[R] && D.curves[R][k] && D.curves[R][k].some(v => v != null)).map(R => ({name: R, color: COL[R], x: XS(R), y: D.curves[R][k], width: 1.6}));
+      if (k === 'ent_ans') { const R = shown().find(r => D.curves[r]?.ans_target?.some(v => v != null)); if (R) s.push({name: 'target', color: 'var(--ink2)', x: XS(R), y: D.curves[R].ans_target, width: 1, dash: '4 3'}); }
+      return s;
+    }, ylog: !!log, fmtX: v => fX(v), fmtY: f ? (v => pct(v)) : undefined, fmtTip: f || undefined, ymin: log ? undefined : (k === 'pg' || k === 'kl' ? undefined : 0),
+  }));
+}
+const TOKCLS = [['digits', '0123456789', 'var(--c1)'], ['+ − × ÷', '+-*/', 'var(--c2)'], ['( )', '()', 'var(--c3)'], ['=', '=', 'var(--c4)'], ['~ (minus)', '~', 'var(--c5)'], [', and space', ', ', 'var(--c6)']];
+function thinking() {
+  lineChart($('scr-time'), {series: () => shown().filter(R => D.curves[R]).map(R => ({name: R, color: COL[R], x: XS(R), y: D.curves[R].scratch, width: 1.8})), ymin: 0, fmtX: v => fX(v), fmtTip: v => v.toFixed(1) + ' tokens'});
+  lineChart($('scr-empty'), {series: () => shown().filter(R => D.curves[R]).flatMap(R => [
+    {name: R + ' empty', color: COL[R], x: XS(R), y: D.curves[R].empty, width: 1.8},
+    {name: R + ' truncated', color: COL[R], x: XS(R), y: D.curves[R].trunc, width: .9, opacity: .8}]), ymin: 0, ymax: 1, fmtY: v => pct(v), fmtTip: v => pct(v, 1), fmtX: v => fX(v)});
+  const think = runs.filter(R => D.summary.runs[R].cfg.budget > 0);
+  fillSel($('think-run'), think.map(R => [R, label(R)]), load('think-run') || think[think.length - 1]);
+  const d1 = heatmap($('scr-probe'), () => {
+    const R = $('think-run').value, P = D.probes[R];
+    if (!P || !P.length) return null;
+    const groups = Object.keys(P[P.length - 1].g).sort((a, b) => { const la = a[0] === 'L' && !isNaN(+a.slice(1)), lb = b[0] === 'L' && !isNaN(+b.slice(1)); return la && lb ? +a.slice(1) - +b.slice(1) : la ? -1 : lb ? 1 : a.localeCompare(b); });
+    const names = D.summary.runs[R].levels;
+    const xt = niceTicks(0, hrs(P[P.length - 1].t), 4).map(h => [P.findIndex(p => hrs(p.t) >= h), fH(h)]).filter(([i]) => i >= 0);
+    return {rows: groups.map(g => g[0] === 'L' && names[+g.slice(1)] ? `${g} ${names[+g.slice(1)]}` : g), ncols: P.length, vmax: D.summary.runs[R].cfg.budget, xticks: xt,
+      val: (r, c) => P[c].g[groups[r]]?.[1] ?? null,
+      tip: (r, c) => { const q = P[c].g[groups[r]] || []; return `<b>${esc(groups[r])}</b> · ${hrs(P[c].t).toFixed(2)} h<div>scratch <b>${q[1] ?? '–'}</b> tokens, accuracy <b>${pct(q[0])}</b></div><div>truncated ${pct(q[2])}, probe ${q[3] == null ? '–' : q[3].toFixed(2)}</div>`; }};
+  });
+  $('tokleg').innerHTML = TOKCLS.map(([n, , c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('');
+  const d2 = lineChart($('tokmix'), {series: () => {
+    const R = $('think-run').value, H = D.hists[R];
+    if (!H) return [];
+    const toks = D.summary.tokens;
+    const fr = H.map(h => TOKCLS.map(([, chars]) => [...chars].reduce((a, ch) => a + (h.f[toks.indexOf(ch)] || 0), 0)));
+    const tot = fr.map(r => r.reduce((a, b) => a + b, 0) || 1);
+    return TOKCLS.map(([n, , c], k) => ({name: n, color: c, x: H.map(h => hrs(h.t)), y: fr.map((r, i) => r[k] / tot[i]), width: 1.8}));
+  }, ymin: 0, ymax: 1, fmtY: v => pct(v), fmtTip: v => pct(v, 1), fmtX: fH});
+  $('think-run').onchange = () => { store('think-run', $('think-run').value); d1(); d2(); };
+}
+function emergence() {
+  const think = runs.filter(R => D.summary.runs[R].cfg.budget > 0);
+  $('emer').innerHTML = think.map(R => `<div><h3><span style="color:${COL[R]}">●</span> ${esc(label(R))}</h3><div class="fig" id="em-${R}"></div></div>`).join('');
+  think.forEach(R => lineChart($('em-' + R), {series: () => D.curves[R] ? [
+    {name: 'probe', color: COL[R], x: XS(R), y: D.curves[R].probe, width: 1.8},
+    {name: 'chance', color: 'var(--ink2)', x: XS(R), y: D.curves[R].probe_chance, width: 1.2, dash: '4 3'}] : [], ymin: 0, fmtX: v => fX(v), fmtTip: v => v.toFixed(3)}));
+  const cs = cells().filter(c => c.axis !== 'opkind' || true);
+  $('emertab').innerHTML = `<thead><tr><th>Cell</th>${think.map(R => `<th class="n">${esc(R)}</th>`).join('')}</tr></thead><tbody>` + cs.map(c => `<tr><td>${esc(cellName(c))} ${c.ind ? '' : '<span class="tag ood">OOD</span>'}</td>${think.map(R => { const x = cellAcc(R, 'final', c.cell, budgetOf(R, 'train')); const v = x?.probe; return `<td class="v" style="${heatBg(v)}">${v == null ? '–' : v.toFixed(2)}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+}
+function genTable() {
+  const ph = $('g-phase').value, bw = $('g-budget').value, cs = cells();
+  $('gtab').innerHTML = `<thead><tr><th>Cell</th>${runs.map(R => `<th class="n"><span style="color:${COL[R]}">●</span> ${esc(R)}</th>`).join('')}</tr></thead><tbody>` +
+    cs.map(c => `<tr><td>${esc(cellName(c))} ${c.ind ? '' : '<span class="tag ood">OOD</span>'}</td>${runs.map(R => { const b = budgetOf(R, bw); const x = b == null ? null : cellAcc(R, ph, c.cell, b); return `<td class="v" style="${heatBg(x?.acc)}" title="${x ? `n=${x.n}, scratch ${x.scratch?.toFixed(1)}, truncated ${pct(x.trunc)}` : ''}">${x ? pct(x.acc, 0) : '–'}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+}
+function generalization() {
+  ['g-phase', 'g-budget'].forEach(id => { $(id).onchange = () => { genTable(); draws.forEach(f => f()); }; });
+  const axisChart = (el, axis) => lineChart($(el), {series: () => shown().map(R => {
+    const b = budgetOf(R, $('g-budget').value); const s = evalSum(R, $('g-phase').value);
+    if (!s || b == null) return {name: R, color: COL[R], x: [], y: []};
+    const pts = Object.values(s).filter(x => x.axis === axis && x.budget === b).sort((a, c) => a.val - c.val);
+    return {name: R, color: COL[R], x: pts.map(p => p.val), y: pts.map(p => p.acc), width: 1.8, dots: true};
+  }), ymin: 0, ymax: 1, fmtY: v => pct(v), fmtTip: v => pct(v, 1),
+  annot: (fx, fy, W, H, m) => { const lim = {ops: 6, digits: 3, depth: 2}[axis]; const X = fx(lim + .5); return X > m.l && X < W - m.r ? `<line x1="${X}" x2="${X}" y1="${m.t}" y2="${H - m.b}" stroke="var(--car)" stroke-width="1"/><text class="lbl" x="${X + 4}" y="${m.t + 12}" style="fill:var(--car)">OOD →</text>` : ''; }});
+  axisChart('g-ops', 'ops'); axisChart('g-dig', 'digits'); axisChart('g-dep', 'depth');
+}
+function control() {
+  const trio = ['l', 'lk', 'nt'].filter(R => runs.includes(R));
+  const cs = cells();
+  const LE = D.leveleval;
+  const lvAcc = (R, b, i) => LE?.runs?.[R]?.by_budget?.[String(b)]?.[i]?.acc;
+  const dotRow = (name, v, tag) => `<div style="display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:8px;align-items:center;font-size:13px;margin:3px 0"><span>${esc(name)}${tag || ''}</span><span style="position:relative;height:16px;border-bottom:1px solid var(--rule)">${v.filter(x => x[1] != null).map(([R, a]) => `<i title="${esc(R)} ${pct(a, 1)}" style="position:absolute;left:calc(${(100 * a).toFixed(1)}% - 6px);top:2px;width:12px;height:12px;border-radius:50%;background:${R === 'nt' ? 'var(--bg)' : COL[R]};border:2px solid ${COL[R]}"></i>`).join('')}</span></div>`;
+  const lvRows = LE ? `<p class="cap" style="margin:4px 0">Curriculum levels: greedy, 512 problems each, final weights, training budget.</p>` + LE.levels.map((nm, i) => dotRow(`L${i} ${nm}`, trio.map(R => [R, lvAcc(R, budgetOf(R, 'train'), i)]))).join('') + `<p class="cap" style="margin:12px 0 4px">Evaluation grid (all beyond the curriculum frontier):</p>` : '';
+  $('dumb').innerHTML = `<div class="legend">${trio.map(R => `<span><i style="background:${COL[R]}"></i>${esc(R)}: ${esc(DESC[R])}</span>`).join('')}</div>` + lvRows +
+    cs.map(c => { const v = trio.map(R => [R, cellAcc(R, 'final', c.cell, budgetOf(R, 'train'))?.acc]); return `<div style="display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:8px;align-items:center;font-size:13px;margin:3px 0"><span>${esc(cellName(c))}${c.ind ? '' : ' <span class="tag ood">OOD</span>'}</span><span style="position:relative;height:16px;border-bottom:1px solid var(--rule)">${v.filter(x => x[1] != null).map(([R, a]) => `<i title="${esc(R)} ${pct(a, 1)}" style="position:absolute;left:calc(${(100 * a).toFixed(1)}% - 6px);top:2px;width:12px;height:12px;border-radius:50%;background:${R === 'nt' ? 'var(--bg)' : COL[R]};border:2px solid ${COL[R]}"></i>`).join('')}</span></div>`; }).join('') +
+    `<div style="display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);font-size:12px;color:var(--ink2)"><span></span><span style="display:flex;justify-content:space-between"><span>0%</span><span>50%</span><span>100%</span></span></div>`;
+  const think = runs.filter(R => D.summary.runs[R].cfg.budget > 0);
+  const lvMean = (R, b) => { const rr = LE?.runs?.[R]?.by_budget?.[String(b)]; return rr ? rr.reduce((a, q) => a + q.acc, 0) / rr.length : null; };
+  if (LE) $('budget-cap').textContent = 'Solid: mean greedy accuracy over curriculum levels L0–L12 (512 problems each). Thin, hollow: mean in-distribution accuracy on the evaluation grid. Final weights. A missing point means that budget was not evaluated.';
+  lineChart($('budget'), {series: () => think.filter(R => on.has(R)).flatMap(R => {
+    const bs = [0, budgetOf(R, 'train'), budgetOf(R, '2x')];
+    return LE ? [{name: R + ' levels L0–L12', color: COL[R], x: [0, 1, 2], y: bs.map(b => lvMean(R, b)), dots: true, width: 2},
+            {name: R + ' grid in-dist', color: COL[R], x: [0, 1, 2], y: bs.map(b => meanAcc(R, 'final', b, true)), dots: true, hollow: true, width: 1, opacity: .8}]
+      : [{name: R + ' in-dist', color: COL[R], x: [0, 1, 2], y: bs.map(b => meanAcc(R, 'final', b, true)), dots: true, width: 2},
+            {name: R + ' OOD', color: COL[R], x: [0, 1, 2], y: bs.map(b => meanAcc(R, 'final', b, false)), dots: true, hollow: true, width: 1, opacity: .8}];
+  }), ymin: 0, ymax: LE ? 1 : undefined, xmin: -.15, xmax: 2.15, xticks: [0, 1, 2], fmtX: v => ({0: 'budget 0', 1: 'train', 2: '2×'}[Math.round(v)] ?? ''), fmtY: v => pct(v), fmtTip: v => pct(v, 1)});
+}
+const EK = [['correct', 'var(--good)'], ['one digit', 'var(--c4)'], ['several digits', 'var(--c2)'], ['length', 'var(--c5)'], ['sign', 'var(--c7,#6a4ce2)'], ['truncated', 'var(--ink2)'], ['no answer', 'var(--rule)']];
+function errAt(R) { const b = budgetOf(R, $('e-budget').value); return b == null ? null : D.errors[R]?.[$('e-phase').value]?.[String(b)] || null; }
+function errorsSection() {
+  $('eleg').innerHTML = EK.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('');
+  ['e-phase', 'e-budget'].forEach(id => { $(id).onchange = () => { errTables(); draws.forEach(f => f()); }; });
+  lineChart($('e-pos'), {series: () => shown().map(R => { const e = errAt(R); const p = (e?.pos || []).filter(q => q[1] >= 8); return {name: R, color: COL[R], x: p.map(q => q[0]), y: p.map(q => q[2]), width: 1.8, dots: true}; }), ymin: 0, ymax: 1, fmtY: v => pct(v), fmtTip: v => pct(v, 1), fmtX: v => Number.isInteger(v) ? String(v) : ''});
+  lineChart($('e-len'), {series: () => shown().map(R => { const e = errAt(R); const p = (e?.vlen || []).filter(q => q[1] >= 8); return {name: R, color: COL[R], x: p.map(q => q[0]), y: p.map(q => q[2]), width: 1.8, dots: true}; }), ymin: 0, ymax: 1, fmtY: v => pct(v), fmtTip: v => pct(v, 1), fmtX: v => Number.isInteger(v) ? v + 'd' : ''});
+  lineChart($('e-mag'), {series: () => shown().map(R => { const e = errAt(R); const m = e?.mag || []; const tot = m.reduce((a, q) => a + q[1], 0) || 1; return {name: R, color: COL[R], x: m.map(q => q[0]), y: m.map(q => q[1] / tot), width: 1.8}; }), ymin: 0, fmtY: v => pct(v), fmtTip: v => pct(v, 1), fmtX: v => Number.isInteger(v) ? '10^' + v : ''});
+  errTables();
+}
+function errTables() {
+  $('ekinds').innerHTML = runs.map(R => { const e = errAt(R); if (!e) return `<div style="display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;font-size:13px;margin:4px 0"><span>${esc(R)}</span><span class="muted">not evaluated at this budget</span></div>`;
+    const n = e.n || 1; return `<div style="display:grid;grid-template-columns:5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:13px;margin:4px 0"><span><span style="color:${COL[R]}">●</span> ${esc(R)}</span><div class="seg">${EK.map(([k, c]) => e.kinds[k] ? `<span title="${esc(k)}: ${e.kinds[k]} (${pct(e.kinds[k] / n, 1)})" style="width:${(100 * e.kinds[k] / n).toFixed(2)}%;background:${c}"></span>` : '').join('')}</div><span class="n" style="text-align:right">${pct(e.acc, 1)}</span></div>`; }).join('');
+  const ops = ['+', '-', '*', '/'];
+  $('e-ops').innerHTML = `<thead><tr><th>Run</th>${ops.map(o => `<th class="n">contains ${esc(o === '*' ? '×' : o === '/' ? '÷' : o === '-' ? '−' : o)}</th>`).join('')}</tr></thead><tbody>` + runs.map(R => { const e = errAt(R); return `<tr><td>${esc(R)}</td>${ops.map(o => { const q = e?.ops?.[o]; return `<td class="v" style="${heatBg(q?.[1])}" title="${q ? 'n=' + q[0] : ''}">${q ? pct(q[1], 1) : '–'}</td>`; }).join('')}</tr>`; }).join('') + '</tbody>';
+}
+
+/* transcripts */
+const T = {};
+let page = 0;
+async function getT(R) {
+  if (!T[R]) T[R] = fetch(`data/transcripts-${R}.json`).then(r => r.json());
+  return T[R];
+}
+function trHtml(x) {
+  const where = x.cell ? `${esc(x.cell)} @ budget ${esc(x.budget)}` : (x.lvl != null ? `L${esc(x.lvl)} ${esc(D.summary.runs[x.run].levels[x.lvl] || '')}` : '');
+  const src = {train: 'training sample', greedy: 'greedy snapshot', 'eval-mid': 'eval, mid', 'eval-final': 'eval, final'}[x.src] || x.src;
+  const pred = x.p == null ? 'no answer' : x.p;
+  return `<div class="tr"><div class="hd"><span class="ex">${esc(x.h)} = ${esc(x.v)}</span><span class="${x.c ? 'ok' : 'no'}">${x.c ? '✓' : '✗'} answered ${esc(pred)}</span><span class="k">${esc(src)} · ${where} · step ${esc(x.step)} · ${x.t != null ? hrs(x.t).toFixed(2) + ' h' : ''} · ${esc(x.sl)} scratch tokens${x.tr ? ' (truncated)' : ''}${x.pr != null ? ' · probe ' + esc(x.pr) : ''}${x.grp != null ? ' · group mean ' + esc(x.grp) : ''}</span></div>
+    ${x.sl ? `<pre>${esc(x.hs)}</pre><pre class="k">raw: ${esc(x.e)} <think> ${esc(x.s)}</pre>` : `<div class="k">raw: ${esc(x.e)} &lt;think&gt; &lt;/think&gt; (empty scratchpad)</div>`}</div>`;
+}
+async function renderT() {
+  const R = $('t-run').value;
+  if (!(T[R] && T[R].then === undefined)) $('t-count').textContent = 'Loading transcripts…';
+  const all = await getT(R);
+  const src = $('t-src').value, lv = $('t-lvl').value, c = $('t-c').value, q = $('t-q').value.trim(), so = $('t-sort').value;
+  let L = all.filter(x => (!src || x.src === src) && (!c || String(x.c) === c) && (!lv || (lv[0] === 'L' ? x.lvl === +lv.slice(1) && !x.cell : x.cell === lv)) && (!q || x.h.includes(q) || (x.hs || '').includes(q) || (x.e || '').includes(q)));
+  const key = so.replace('-', ''), sg = so[0] === '-' ? -1 : 1;
+  L = L.slice().sort((a, b) => sg * ((a[key] ?? 0) - (b[key] ?? 0)));
+  const per = 25, pages = Math.max(1, Math.ceil(L.length / per));
+  page = Math.min(page, pages - 1);
+  $('t-count').textContent = `${L.length.toLocaleString()} transcripts match (of ${all.length.toLocaleString()} for ${R}). Page ${page + 1} of ${pages}.`;
+  $('t-list').innerHTML = L.slice(page * per, page * per + per).map(trHtml).join('') || '<p class="muted">Nothing matches these filters.</p>';
+  $('t-prev').disabled = page === 0; $('t-next').disabled = page >= pages - 1;
+}
+async function transcripts() {
+  fillSel($('t-run'), runs.map(R => [R, label(R)]), load('t-run') || runs[0]);
+  const setLv = async () => {
+    const R = $('t-run').value, all = await getT(R);
+    const lv = [...new Set(all.filter(x => x.lvl != null && !x.cell).map(x => x.lvl))].sort((a, b) => a - b);
+    const cl = [...new Set(all.filter(x => x.cell).map(x => x.cell))];
+    fillSel($('t-lvl'), [['', 'all']].concat(lv.map(l => ['L' + l, `L${l} ${D.summary.runs[R].levels[l] || ''}`]), cl.map(x => [x, 'eval: ' + x])));
+  };
+  ['t-src', 't-lvl', 't-c', 't-sort'].forEach(id => { $(id).onchange = () => { page = 0; renderT(); }; });
+  let tm; $('t-q').oninput = () => { clearTimeout(tm); tm = setTimeout(() => { page = 0; renderT(); }, 250); };
+  $('t-run').onchange = async () => { store('t-run', $('t-run').value); page = 0; await setLv(); renderT(); };
+  $('t-prev').onclick = () => { page = Math.max(0, page - 1); renderT(); };
+  $('t-next').onclick = () => { page++; renderT(); };
+  await setLv(); renderT();
+}
+async function evolution() {
+  const think = runs.filter(R => D.summary.runs[R].cfg.budget > 0);
+  fillSel($('v-run'), think.map(R => [R, label(R)]), load('v-run') || think[think.length - 1]);
+  const setLv = async () => {
+    const R = $('v-run').value, all = await getT(R);
+    const lv = [...new Set(all.filter(x => x.src === 'greedy').map(x => x.lvl))].sort((a, b) => a - b);
+    fillSel($('v-lvl'), lv.map(l => [l, `L${l} ${D.summary.runs[R].levels[l] || ''}`]), lv.includes(1) ? 1 : lv[0]);
+  };
+  const render = async () => {
+    const R = $('v-run').value, lv = +$('v-lvl').value, all = await getT(R);
+    const byStep = new Map();
+    all.filter(x => x.src === 'greedy' && x.lvl === lv).forEach(x => { if (!byStep.has(x.step)) byStep.set(x.step, []); byStep.get(x.step).push(x); });
+    const rows = [...byStep.entries()].sort((a, b) => a[0] - b[0]);
+    $('v-tab').innerHTML = `<thead><tr><th class="n">Hours</th><th class="n">Step</th><th class="n">Right</th><th>Example (human form)</th><th class="n">Scratch</th></tr></thead><tbody>` +
+      (rows.map(([st, xs]) => { const x = xs.find(y => y.c) || xs[0]; return `<tr><td class="n">${hrs(x.t).toFixed(2)}</td><td class="n">${st}</td><td class="n">${xs.filter(y => y.c).length}/${xs.length}</td><td><span style="font:600 14px 'IBM Plex Mono',monospace">${esc(x.h)} = ${esc(x.v)}</span> <span class="${x.c ? 'ok' : 'no'}" style="color:${x.c ? 'var(--good)' : 'var(--bad)'}">→ ${esc(x.p ?? '∅')}</span><div style="font:12px/1.4 'IBM Plex Mono',monospace;color:var(--ink2);overflow-wrap:anywhere">${x.sl ? esc(x.hs) : '(empty scratchpad)'}</div></td><td class="n">${x.sl}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">No greedy snapshots at this level.</td></tr>') + '</tbody>';
+  };
+  $('v-run').onchange = async () => { store('v-run', $('v-run').value); await setLv(); render(); };
+  $('v-lvl').onchange = render;
+  await setLv(); render();
+}
+function grottoSection() {
+  const g = D.summary.grotto;
+  if (!g || !g.points || !g.points.length) { $('gmult').innerHTML = '<p class="muted">The job-page history was not available when this page was built.</p>'; return; }
+  const P = g.points.filter(p => p.scalars);
+  const keys = Object.keys(P[P.length - 1].scalars);
+  const groups = [['level', 'Curriculum level (job page)'], ['reward', 'Mean reward (job page)'], ['think', 'Scratch tokens (job page)'], ['ood_acc', 'Quick OOD accuracy, l'], ['rollouts_per_s', 'Rollouts per second, all runs']];
+  const t0 = P[0].at;
+  $('gmult').innerHTML = groups.map(([k, t]) => `<div><h3>${esc(t)}</h3><div class="fig" id="gm-${k}"></div></div>`).join('') + `<div><h3>Overall progress</h3><div class="fig" id="gm-progress"></div></div>`;
+  groups.forEach(([k]) => lineChart($('gm-' + k), {series: () => keys.filter(n => n.endsWith('_' + k) || n === k).map(n => { const R = n.split('_')[0]; return {name: n, color: COL[R] || 'var(--pru)', x: P.map(p => (p.at - t0) / 3.6e6), y: P.map(p => p.scalars[n] ?? null), width: 1.6}; }).filter(s => { const R = s.name.split('_')[0]; return !COL[R] || on.has(R); }),
+    fmtX: v => new Date(t0 + v * 3.6e6).toISOString().slice(11, 16), fmtXTip: v => new Date(t0 + v * 3.6e6).toISOString().slice(11, 19) + 'Z', ymin: 0, step: k === 'level'}));
+  lineChart($('gm-progress'), {series: () => [{name: 'progress', color: 'var(--pru)', x: P.map(p => (p.at - t0) / 3.6e6), y: P.map(p => p.progress), width: 1.6}], ymin: 0, ymax: 100, fmtX: v => new Date(t0 + v * 3.6e6).toISOString().slice(11, 16), fmtTip: v => v.toFixed(1) + '%'});
+}
+function notes() {
+  const S = D.summary;
+  const story = window.STORY || '';
+  $('story').innerHTML = story;
+  const keys = ['d', 'L', 'H', 'lr', 'budget', 'min_scratch', 'prompts_per_step', 'group'];
+  $('cfgtab').innerHTML = `<thead><tr><th>Run</th><th class="n">Params</th>${keys.map(k => `<th class="n">${esc(k)}</th>`).join('')}<th class="n">Steps</th><th class="n">Hours</th><th class="n">Exit</th></tr></thead><tbody>` +
+    runs.map(R => { const r = S.runs[R]; return `<tr><td><span style="color:${COL[R]}">●</span> ${esc(R)}</td><td class="n">${r.params?.toLocaleString() ?? '–'}</td>${keys.map(k => `<td class="n">${esc(r.cfg?.[k] ?? '–')}</td>`).join('')}<td class="n">${r.steps.toLocaleString()}</td><td class="n">${hrs(r.t_rl).toFixed(2)}</td><td class="n">${esc(S.exit_codes?.[R] ?? '–')}</td></tr>`; }).join('') + '</tbody>';
+  const R0 = runs.find(R => S.runs[R].level_specs) || runs[0];
+  const lv = S.runs[R0].level_specs || [];
+  $('levtab').innerHTML = `<thead><tr><th class="n">#</th><th>Name</th><th class="n">Operations</th><th class="n">Digits</th><th>Operators</th><th class="n">Nested</th><th class="n">Max |intermediate|</th></tr></thead><tbody>` +
+    lv.map((l, i) => `<tr><td class="n">L${i}</td><td>${esc(l.name)}</td><td class="n">${esc(l.ops?.join('–'))}</td><td class="n">${esc(l.digits)}</td><td>${esc(l.opset)}</td><td class="n">${l.nested ? pct(l.nested) : '–'}</td><td class="n">${l.bound && l.bound < 1e6 ? esc(l.bound) : '10⁶'}</td></tr>`).join('') + '</tbody>';
+  $('logs').innerHTML = `<details><summary>Full run configuration, plan and environment (JSON)</summary><pre style="font:12px/1.4 'IBM Plex Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify({plan: S.plan, exit_codes: S.exit_codes, killed: S.killed, resume_check: S.resume_check, env: S.env, cfg: Object.fromEntries(runs.map(R => [R, S.runs[R].cfg]))}, null, 1))}</pre></details>` +
+    runs.map(R => `<details><summary>Log tail: ${esc(R)}</summary><pre style="font:12px/1.4 'IBM Plex Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere">${esc(S.runs[R].log_tail)}</pre></details>`).join('');
+}
+function renderTables() { if (D.summary) { genTable(); errTables(); sizeSection(); levelTable(); } }
+function chips() {
+  const saved = (load('on') || '').split(',').filter(Boolean);
+  runs.forEach(R => { if (!saved.length || saved.includes(R)) on.add(R); });
+  $('chips').innerHTML = runs.map(R => `<button class="chip" data-r="${esc(R)}" aria-pressed="${on.has(R)}"><i style="background:${COL[R]}"></i>${esc(label(R))}</button>`).join('');
+  $('chips').onclick = ev => { const b = ev.target.closest('.chip'); if (!b) return; const R = b.dataset.r; if (on.has(R)) { if (on.size > 1) on.delete(R); } else on.add(R); b.setAttribute('aria-pressed', on.has(R)); $('chips').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', on.has(c.dataset.r))); store('on', [...on].join(',')); redraw(); };
+}
+
+async function boot() {
+  const names = ['summary', 'curves', 'hists', 'probes', 'errors'];
+  let got = 0;
+  $('dataline').textContent = 'Loading results…';
+  await Promise.all(names.map(async n => { const r = await fetch(`data/${n}.json`); D[n] = await r.json(); got++; $('dataline').textContent = `Loading results… ${got}/${names.length}`; }));
+  try { const r = await fetch('data/leveleval.json'); if (r.ok) D.leveleval = await r.json(); } catch (e) {}
+  runs = RUNS.filter(R => D.summary.runs[R]);
+  if (window.HEADLINE) { $('headline').textContent = window.HEADLINE; }
+  if (window.LEDE) { $('lede').textContent = window.LEDE; }
+  xmode = load('xmode') || 'time'; $('xmode').value = xmode;
+  $('xmode').onchange = () => { xmode = $('xmode').value; store('xmode', xmode); draws.forEach(f => f()); };
+  chips(); heroCards(); ladder(); levelSection(); sizeSection(); curriculumSection(); dynamics(); thinking(); emergence(); genTable(); generalization(); control(); errorsSection(); grottoSection(); notes();
+  transcripts().then(evolution);
+}
+boot().catch(e => { $('dataline').textContent = 'Could not load the results data: ' + e.message; });
+}
+</script>
+</body>
+</html>

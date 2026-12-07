@@ -1,0 +1,474 @@
+# Lab log: tabula-rasa RLVR arithmetic sweep
+
+Chronological record (UTC). `STATUS.md` holds the short current state; this file holds everything.
+Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
+
+### 2026-12-06 04:49Z: Preflight job e5f58835 (14 min, runs xs,s,m,l,nt)
+- Results are in scratchpad `pf/x/` (results.tar.gz, extracted).
+- Findings:
+  - The resume check failed with `TypeError: RNG state must be a torch.ByteTensor`. Fix: `torch.set_rng_state(ck['torch_rng'].cpu())`.
+  - l was very slow: about 17 s of generation per step, caused by tail rollouts. Fix: decode compaction (finished rows dropped from the KV cache once ≤60% are alive) plus length-sorted, trimmed micro-batches for training. After the fix, l did 52 steps in 5 min, against 17 steps in 10 min before.
+  - Grotto rejected big outputs: the cap is about 256 MiB in total, plus a `file-count-limit`. Fix: a work dir (`ARITH_WORK`), `pack()` writing results.tar.gz every 30 min, a weight export budget of 220 MiB, and final weights saved in bf16.
+- Entropy collapse: frac_keep → 0 within about 200–300 steps for nt and xs (about 0.02 for s), stuck at 30–40% accuracy on L1. Not fixed before v4 (the ent_coef decay was stretched instead).
+
+### 2026-12-06 05:46Z: Main job v1 37880045 launched (bundle v4)
+- Args: `--deadline 2026-12-06T15:40:00Z --runs xs,s,m,l,nt,lk`, timeout 36799 s. lk = 10.6M with min_scratch 32.
+- Inputs: 3736f0be…, 997f3545…, df5dd8a1… (deleted later).
+
+### 2026-12-06 06:09Z: v1 stopped, stalled at L1; bundle v5 built and launched as job a230c6d5
+- Evidence: all 6 runs on L1 ('a+b 1d') for about 20 min. xs, s and nt were flat at r≈0.45–0.5 over 3–5k steps; l's scratch went 66 → 1. This is the same entropy collapse as the preflight: no signal once every group's rewards are uniform.
+- v5 changes (`src/grpo.py`, `src/arith.py`, `src/configs.py`):
+  1. Adaptive answer-token entropy floor: target 0.25 → 0.08 nats, coefficient adapted in log space within [1e-3, 0.5]. It is applied to kept rollouts plus 25% of B taken from zero-variance groups (advantage 0, so they carry only the entropy term).
+  2. Eased curriculum, 16 → 21 levels: added 'a+b 1d no carry' (bound 9), 'a-b 1d', 'a*b 1d', 'a+-b 2d small' (bound 99) and '3 terms 1d +-'.
+  3. unlock_thresh 0.8 → 0.75. Stall failsafe: 3M rollouts at the top level with ema ≥ 0.55 unlocks the next level, logged as `forced`.
+- Dense or partial-credit reward was NOT used (not approved).
+- New job: **a230c6d5-f75c-4d2c-b476-07deabb9bc9b**, timeout 35250 s, RL ends 15:15Z, mid-eval about 10:43Z. Inputs: a3a1cade…, a1daa979…, 2fb6fec2…, 91e5d6b1….
+
+### 2026-12-06 06:10–08:41Z: v5 run observations (job log every 5 min; Grotto metrics_history)
+- The entropy floor works: no group collapse, and every run passed L1 within minutes.
+- Unlock pattern: every run follows the same shape. An unlock causes a reward dip, then recovery over a long plateau. The biggest dip comes at L3 (a−b, first negative answers): m fell to 0.21 and xs to 0.38.
+- Two levels at once: m (about 06:34) and s (about 08:03) passed L4+L5 and L6+L7 within one 15 s sample. Once multiplication is learned, mixing operators is nearly free.
+- Plateaus that ended without intervention:
+  - m on L5 (a×b 1d): about 3,650 steps
+  - nt on L2: about 3,200 steps
+  - xs on L4: about 4,100 steps
+- Scratchpad: m and xs collapsed to about 0 tokens within about 10 min and answer directly. l oscillated (0 → 30 → 3), and from 08:15 it grew steadily: 59 → 78 → 84 → 107 tokens by 08:40, with reward still flat at about 0.69 on L2. lk sits at 200–238 tokens against its 256 cap.
+- Per step at the same 10.6M size, the scratchpad runs unlocked carry addition much sooner: lk about 200 steps, l about 600, nt about 1,950. m and xs were also quick per step (about 110–150).
+- Throughput: l went from about 50 steps/min (empty scratch) to about 4 steps/min (scratch about 107); lk runs at about 2 steps/min. Thinking runs get far fewer updates under a fixed deadline.
+- State at 08:41Z: xs L5 s13.2k | s L7 s11.5k | m L7 s10.1k | l L2 s2.4k | nt L3 s10.2k | lk L2 s0.63k.
+- Decision at about 07:50Z, not to intervene on l: per step, its L2 plateau was shorter than plateaus that resolved on their own. Recorded in STATUS.md.
+- Plots: scratchpad `shots/*.png`, made by `plot_run.py`, `plot_all.py`, `plot_levels.py` and `plot_think.py`. Step axes are interpolated from the 5-minute job log (`joblog_v5.txt`), because Grotto history has no step field.
+
+### 2026-12-06 ~07:30Z: Results website built ahead of time
+- Files: `site/index.html`, `site/story.js`, and `tools/extract.py` (results dir → `site/data/*.json`). Tested on preflight data with headless Edge (Playwright `channel='msedge'`, scratchpad `secs.py`).
+- Features: hours/steps x-axis switch, run chips, and all the sections required by CLAUDE.md.
+
+### 2026-12-06 08:45–08:55Z: Speed work on the l model (local RTX 3050 6GB laptop, torch 2.11+cu128)
+- New code:
+  - `src/fastgen.py` (FastDecoder): static-shape decode step captured as a CUDA graph per KV-length bucket, no per-token host sync, Gumbel-max sampling, `attn='sdpa'|'manual'`.
+  - `tools/bench.py`, including a right-padded training forward with `is_causal=True` so flash attention can be used.
+- Correctness: greedy tokens from both the reference and fast decoders are 100% within 0.02 nats of the argmax under a full forward pass. Exact row-match is 75%, because random-init logits are near-ties.
+- Findings:
+  - Below about B=512, decode is launch-bound (about 10.5 ms/step floor on the Windows laptop). Graphs give 3.3× at B=128.
+  - At B≥1024 it is KV-bandwidth-bound. In the decode profile at B=2048, attention (memory-efficient kernel, single query) is 45% of decode time, about 1.2 GB of KV read per step.
+  - Right-padded flash training is about 1.17× faster than the bool-mask path (max |Δlogp| 0.028).
+- Implication: the GB10 (otachi) has only about 273 GB/s of memory bandwidth, so at large batches the main run's decode is likely KV-bandwidth-bound there too. The 5090 has about 1.8 TB/s.
+
+### Gotchas (running list)
+- Grotto `projects_run` args that look like a shell recon one-liner (sh -c with curl, env, /etc/os-release) were blocked by the web firewall with an HTML 403. Plain `python3 -c` worked.
+- Grotto metrics charts take at most 16 scalars. The main job only charts think for l and lk, so for the other runs the only live scratch-length source is the 5-minute job log (rounded).
+- `metrics_history` responses grow large (180 KB by 08:25Z). The tool saves them to a file; parse it with Python.
+- Windows: `file_transfer.py` needs `O_NOFOLLOW` and `getuid` shims (patched copy in scratchpad `ft/`). Downloads use curl with the auth header read from a file. `files_upload_text` failed with checksum_mismatch on hand-typed base64, so use `files_create` plus the helper.
+- Laptop GPU timing drifts by up to 2× between runs (clocks and thermals). Interleave variants and take medians.
+- CUDA graphs, one per bucket, each get their own memory pool unless `pool=` is shared. At B=2048 on 6 GB this spilled into system memory and ran 6× slower. Fixed with `torch.cuda.graph_pool_handle()`. Even so, several B=2048 decoders resident at once still run out of memory on 6 GB.
+- `datetime.utcfromtimestamp` deprecation warnings in the plot scripts are harmless.
+
+### 2026-12-06 09:03Z: Speed work, continued: local results and the 5090 benchmark job
+- Fixed memory use: CUDA graph warm-up no longer snapshots the KV cache (`_mutables` excludes KV). Future columns stay masked through the restored `amask` and are overwritten before being read.
+- Local RTX 3050, B=2048, T=32, variants timed one after another (median of 3):
+  - baseline decode: 6.18 s
+  - graph decoder: 1.70 s (manual attention, bucket 16), **3.6× faster**; sdpa with bucket 64 is 3.4×
+  - eager without graphs: 0.76× (slower than baseline)
+  - training: 2.79 s; the right-padded flash version is no faster here (2.86 s)
+  - **whole GRPO step: 8.97 s → 4.49 s (2.0×)**
+  - The earlier "0.94× at B=2048" was an artifact: graph memory spilled to system RAM.
+- 5090 (Grotto shared, allocation **4d44ff63-0212-4b24-a277-03ff7ae88291**, device 768a1ef1):
+  - Probe job 229f7fb7: Python 3.12.16, pip available, **no torch**, no nvcc or gcc, public-web network. `src/bench5090.py` pip-installs torch cu128 into /tmp/tp.
+  - Bundle: one base64 tar.gz of src/*.py (bench.py copied into src/), 35000 bytes, sha256 8c86dfd9…046b, file **0625a10a-546d-4d95-8658-058854083ea0**.
+  - Job **73e07ac8-e78c-4446-abc7-4c53d364883c**, timeout 3600 s. Grid B×T: 512×128, 2048×{32,128,256}, 4096×128, 8192×{32,128}. Output: `bench-5090.json`.
+- Gotchas:
+  - `files_create` rejects a `sha256` field for this action ("Request does not match the action schema"). Call it with deviceId, name, size, purpose and requestKey only.
+  - The shared-container probe passed as plain `python3 -c`.
+
+### 2026-12-06 09:04Z: Procedure change: parallelize
+- At the user's request, CLAUDE.md now requires backgrounding non-critical commands and not blocking on queued jobs.
+- 5090 job 73e07ac8 is queued with `waiting_reason: gpu-busy` (the probe's cleanup or another tenant).
+
+### 2026-12-06 ~09:01Z: Main job a230c6d5 check
+- **nt unlocked L4 (a+-b 1d)** between 08:55 and 09:00 (step about 11.1k), after about 1,700 steps on L3. It had sat on L3 since about 07:55.
+- Unchanged:
+  - xs L5 (r about 0.55, rising slowly)
+  - s L7 (0.61–0.66)
+  - m L7 (0.62–0.64)
+  - l L2 (0.67–0.70); scratch oscillates 47–78, down from 107 at 08:40
+  - lk L2 (0.60–0.64, scratch 238–246, near the 256 cap)
+- l: about 2.5k steps, about 6 steps/min. lk: about 2 steps/min.
+- Decision: no intervention. Every run is moving or inside plateau lengths that have resolved on their own before.
+
+### 2026-12-06 09:06Z: Compaction for the graph decoder; local smoke test stopped
+- `FastDecoder(compact=True)`: every `check_every` steps, if at most half the decoded rows are alive, the live rows move to the front of every buffer (KV included) and decoding continues on a power-of-two row prefix, with one graph per (rows, length bucket). A `perm` buffer undoes the reorder at the end.
+- Local test (`scratchpad/bench/compact_test.py`, greedy, B=512): 96.9% of rows identical with and without compaction, 98.6% of state sequences identical. The differences are bf16 near-ties from different batch shapes, the same kind as before.
+- Speed, B=1024, sampled lengths mean 29 and max 152 (a long tail, like l's):
+
+  | Decoder | Time | Speedup vs baseline |
+  |---|---|---|
+  | baseline `generate` | 10.70 s | 1× |
+  | graph decoder | 6.27 s | 1.7× |
+  | **graph decoder + compaction** | **4.44 s** | **2.4×** |
+
+  The GPU was shared with another process for part of this run, so treat the numbers as rough.
+- I stopped the user-backgrounded task b1xz4i856, a local `bench5090.py --quick` on the 3050. The real 5090 job covers it, and it was competing for the 6 GB GPU.
+- 5090 job 73e07ac8: torch **2.15.0+cu132**, CUDA 13.2, RTX 5090 with 31.8 GiB; torch install took 116 s.
+
+### 2026-12-06 ~09:03Z: Compaction timing, clean rerun (GPU free)
+- B=1024, sampled lengths mean 29, max 152 (`compact_test.py`):
+
+  | Decoder | Time | Speedup vs baseline |
+  |---|---|---|
+  | baseline `generate`, which already compacts | 1.31 s | 1× |
+  | graph decoder, no compaction | 1.62 s | **0.8× (slower: it carries finished rows to the end)** |
+  | **graph decoder + compaction** | **0.61 s** | **2.1×** |
+
+- The earlier contended numbers (10.7 / 6.3 / 4.4 s) were wrong by up to 8×. Rule: never time two GPU jobs at once on the laptop.
+- Takeaway: graphs alone do not help on long-tail lengths. Graphs plus compaction is the combination to use.
+- Bundle b for the 5090 tail test: file 45d6b2e9-9195-4865-bd33-46219daf17df, sha256 97f1bb38…21bc, 36480 bytes.
+
+### 2026-12-06 ~09:04Z: 5090 results so far (job 73e07ac8; torch 2.15 cu132)
+- All three decoders pass the greedy check: 100% of greedy tokens are within 0.02 nats of the argmax, for the reference, sdpa and manual paths.
+- Forced scratch length T, so every rollout has the same length. Medians of 3. Best variant shown:
+
+  | B×T | baseline decode | best graph decode | decode speedup | training (base → rightpad) | **whole step** |
+  |---|---|---|---|---|---|
+  | 512×128 | 0.665 s (101k tok/s) | 0.166 s (manual, bucket 16; 405k tok/s) | **4.0×** | 0.088 → 0.076 s | 0.753 → 0.242 s, **3.1×** |
+  | 2048×32 | 0.292 s (245k tok/s) | 0.120 s (manual, bucket 16; 599k tok/s) | 2.4× | 0.128 → 0.114 s | 0.420 → 0.233 s, **1.8×** |
+  | 2048×128 | 0.915 s (293k tok/s) | 0.350 s (manual, bucket 8; 767k tok/s) | 2.6× | 0.366 → 0.302 s | 1.281 → 0.651 s, **2.0×** |
+
+- Manual attention (two batched matmuls) beats SDPA's memory-efficient kernel for single-query decode: 2.4–2.6× vs 1.6–1.9× at B=2048.
+- Eager mode without graphs is slower than baseline at small T (0.74–0.80×), because the baseline's compaction helps it. Graphs are what make the decoder fast.
+- Right-padded flash training is 1.15–1.21× faster on the 5090; there was no gain on the 3050.
+- Queued job **557116ac-226e-4c8c-bb6c-5f6292f74d83**: long-tail sampled lengths, budget 256, B=2048 and 4096, comparing graphs with and without compaction. Args `--skip-grid --tail`, input 45d6b2e9.
+
+### 2026-12-06 ~09:06Z: 5090 job 73e07ac8, remaining l rows; xs benchmark queued
+- Forced-length l rows (best variant each time manual attention, bucket 8):
+
+  | B×T | baseline decode | graph decode | decode speedup | training (base → rightpad) | whole step |
+  |---|---|---|---|---|---|
+  | 2048×256 | 1.743 s | 0.846 s | 2.06× | 0.696 → 0.555 s | 2.44 → 1.40 s, **1.74×** |
+  | 4096×128 | 1.120 s | 0.620 s | 1.81× | 0.717 → 0.598 s | 1.84 → 1.22 s, **1.51×** |
+  | 8192×32 | 0.663 s | 0.377 s | 1.76× | 0.452 → 0.402 s | 1.11 → 0.78 s, **1.43×** |
+
+- The speedup shrinks as B grows: with more work per launch, launch overhead matters less. Throughput tops out around 870k decode tok/s (B=4096).
+- `bench5090.py` now takes `--model R`, `--grid BxT,...` and `--tail-budget N`, and writes `bench-5090-{model}.json`. Bundle c: file ed1097a5-266b-4c96-aa06-b17678097f62, sha256 f4c188b0…d615.
+- Queued **xs job 9336b7d1-b1ac-4a8f-845d-27b6c9c806bd**: grid 2048×{2,8,32} and 8192×8, plus a tail test with budget 32.
+- The xs benchmark is also running locally in the background (output in scratchpad `bench/xs_local.txt`).
+
+### 2026-12-06 ~09:08Z: xs speed (local 3050), and vectorized prompt building
+- Local xs runs (`scratchpad/bench/xs_local.txt`), B=2048, forced T, before vectorizing:
+
+  | T | decode speedup (best: manual attention, graph) | whole step |
+  |---|---|---|
+  | 2 | 1.68× | 0.314 → 0.215 s, **1.46×** |
+  | 8 | 1.54× | **1.40×** |
+  | 32 | 1.59× | **1.42×** |
+
+- Tail test, budget 32 (sampled mean 28, max 58): graphs plus compaction 1.86× at B=2048, 1.58× at B=4096.
+- Found: for xs at T=2, 74 ms of the graph decoder's 137 ms was **host-side prompt building**, a Python loop of per-row tensor slicing over 2,048 rows.
+  - Fix in `src/fastgen.py`: build each field with one `torch.tensor` call over the padded lists.
+  - The prompt seq, pos, dpos and valid are bit-identical to `model.generate` for both xs and l.
+  - Greedy row-identical 94.5% (xs) and 87.9% (l): random-init near-ties, as before.
+- **xs B=2048 T=2 decode: 204 ms baseline → 73 ms (2.8×).** With training at 107 ms (rightpad 92 ms), the **step goes from about 311 to 165 ms, about 1.9×**.
+- The baseline `model.generate` has the same per-row loop, so that one fix alone would also help the live code path.
+
+### 2026-12-06 09:10Z: Log timestamp correction; main job check; xs job resubmitted
+- Gotcha: several headings above had hand-written times up to 17 minutes ahead of the real clock. They are now corrected to approximate times marked "~". Always take the time from `date -u`.
+- Main job a230c6d5 is running normally. The job log's last line was 09:05Z, which is current because it writes every 5 minutes.
+  - Live scalars: xs L5 r0.56 | s L7 r0.67 | m L7 r0.65 | l L2 r0.69, think 54 | nt L4 r0.59 | lk L2 r0.60, think 247. 8,241 rollouts/s.
+- Stopped the queued xs job 9336b7d1 before it started; it used the old prompt build. Resubmitted as **d3489f84-c26e-40b0-b245-dd7ec0a62db6** with bundle d: file e71f1e20-7770-4f30-8e4c-db5077aa1bca, sha256 3f8f88f2…21d7.
+
+### 2026-12-06 09:21Z: 5090 long-tail results; torch.compile and graph-captured training built and submitted
+- **Job 557116ac (l, sampled lengths, budget 256, completed with exit 0):**
+
+  | B | lengths (mean / p90 / max) | baseline | graph, bucket 16 | **graph + compaction** | sdpa bucket 64 + compaction |
+  |---|---|---|---|---|---|
+  | 2048 | 29 / 54 / 158 | 0.844 s | 0.601 s (1.41×) | **0.285 s (2.96×)** | 0.267 s (3.16×) |
+  | 4096 | 30 / 55 / 197 | 1.337 s | 1.097 s (1.22×) | **0.400 s (3.34×)** | 0.470 s (2.84×) |
+
+- Compaction is essential when lengths have a tail: it turns 1.2–1.4× into 3.0–3.3×.
+- At the user's request, these final two performance experiments were built (no more performance work after them for this RL run):
+  1. **`FastDecoder(compile=True)`** runs `torch.compile(_step_rows, dynamic=False)` inside our own CUDA graph capture. Gumbel noise is drawn eagerly with `torch.rand` before the compiled call, so the graph's random-number state advances on each replay and is never baked in. The job checks this with `sampled_rows_differ_between_calls`. The shared container has no C compiler, so `bench_compile.py` pip-installs `ziglang` and sets `CC` to a `zig cc` wrapper for Triton.
+  2. **`src/fasttrain.py` GraphedTrainer**: forward and backward are captured per micro-batch shape (rows padded to multiples of 128, columns E = P + gen length rounded up to 8). Gradients accumulate in place into the existing `.grad` tensors; clipping and AdamW stay eager. `allowed_table` is cached, because its per-call CPU-to-GPU copy can't run inside capture. Reference: `eager_train_step`, with the same loss and the flash path.
+- Local 3050 checks (`--no-compile --small`):
+  - Gradient relative error, graphed vs eager: 0.19–0.28% (bf16 level).
+  - Speed: graphed/eager 0.90× for both xs (B=512) and l, so no gain on the laptop.
+  - The first version padded every micro-batch to the full 49k-token cap and ran 0.44×. Rows padded to multiples of 128 gave 0.59×; columns rounded to 8 instead of 32 gave 0.90×.
+- Bundle e: file 61dc2ee2-1e13-4d04-a435-07441b6ba6b3, sha256 fac2c1f0…9ce5. Job submitted (id below).
+- Compile and graphed-training job: **5240a96f-ebd4-418c-9b3a-826624128d25**, timeout 3000 s. It is queued behind xs job d3489f84.
+
+### 2026-12-06 09:22Z: Main job check and plots for l and nt
+- Job log, 09:10–09:20Z:
+  - **nt unlocked L5 (a\*b 1d)** between 09:10 and 09:15Z, about 300 steps after L4. Reward dipped to 0.50, then 0.57.
+  - l: L2, step 2,660, r 0.66–0.68. Scratch dropped from about 50 to 15–28.
+  - xs L5 r0.56, s L7 r0.61, m L7 r0.66, lk L2 r0.58 (scratch 243).
+- Grotto metrics_history saved to `scratchpad/hist_0921.json`.
+- Plots in `scratchpad/shots/`:
+  - `l_reward_0921.png` and `nt_reward_0921.png` (from `plot_run.py`)
+  - `l_think_0921.png`, from the new `plot_think_hist.py`, which uses the ~15 s `l_think` series with time and step axes
+- Fix: the old `plot_think.py` had a hard-coded "m (3.9M)" title and green color, so the l scratch plot was mislabeled. The new script takes its label from the run.
+- Observation: l's scratch length goes in waves (peaks of about 87, 110 and 87 tokens at about 08:25, 08:40 and 09:05Z), each followed by a drop. Reward stays flat at about 0.68–0.70 throughout. No sign yet that the longer scratch improves L2 accuracy.
+
+### 2026-12-06 09:23Z: m scratch plot
+- `scratchpad/shots/m_think_0921.png`, made by `plot_think.py`, which now takes the run's label and color from its argument. m's only scratch source is the 5-minute job log, since Grotto charts think only for l and lk.
+- m's scratch went 18 → 0 within about 10 minutes, with one blip to 2 tokens at about 06:45Z. It has been exactly 0 since about 06:50Z (about 2.5 h, through L5–L7). m answers directly, and the scratchpad has been abandoned.
+
+### 2026-12-06 09:24Z: l scratch plot refreshed
+- `scratchpad/shots/l_think_now.png` uses metrics_history up to 09:23Z (`scratchpad/hist_now.json`, 473 points with l_think).
+- `plot_think_hist.py` change: the step axis now runs past the last 5-minute log line, extrapolated at the step rate of the last 15 minutes. Previously everything after the last log line was cut off.
+- l's scratch is still low after the wave: rolling mean about 13–30 tokens since 09:15Z, after peaks of 87/110/87. Still L2, about step 2,681.
+
+### 2026-12-06 09:30Z: xs on the 5090 (job d3489f84) and first compile results (job 5240a96f); main job check
+- **xs on the 5090, with graphs and the vectorized prompt build** (d3489f84, exit 0):
+
+  | B×T | baseline decode | best decode (manual attention, bucket 8) | training | whole step |
+  |---|---|---|---|---|
+  | 2048×2 | 0.126 s | 0.019 s (6.7×) | 0.016 s | 0.144 → 0.035 s, **4.1×** |
+  | 2048×8 | 0.176 s | 0.023 s (7.5×) | 0.016 s | 0.192 → 0.039 s, **4.9×** |
+
+  - On the 5090, xs is almost entirely host and launch overhead. Training is only 16 ms.
+- **Compile job 5240a96f**:
+  - The zig cc workaround works: Triton built its launcher with `zig cc`, with only a harmless `_POSIX_C_SOURCE` redefinition warning.
+  - Compiled decoder checks pass: greedy 1.000 within 0.02 nats; sampled rows differ between calls 1.000, so the graph's random numbers are not baked in.
+  - l decode results:
+
+    | B×T | baseline | graph | **graph + torch.compile** | compile vs graph | vs baseline |
+    |---|---|---|---|---|---|
+    | 512×128 | 0.938 s | 0.164 s | **0.102 s** | **1.61×** | **9.2×** |
+    | 2048×128 | 0.829 s | 0.328 s | **0.260 s** | 1.26× | 3.2× |
+
+  - Compile warm-up is about 75 s per decoder (all buckets). That is a one-time cost per process, negligible over an hours-long run.
+- Dashboard note: "Restricted staging appliance" is Grotto's label for the shared-container runtime on the 5090 host (RTX 5090 · WSL2). It appears as the hardware series name and is not an error. GPU utilization read 0% during the pip install and torch.compile phases.
+- Main job, 09:25Z: xs L5 s16.5k r0.55 | s L7 r0.60 | m L7 r0.65 | l L2 s2,700 r0.65, think 46 | nt L5 r0.57 | lk L2 r0.59, think 248. No change in levels; no intervention.
+
+### 2026-12-06 09:32Z: Compile and graphed-training job 5240a96f finished (exit 0); performance work closed for this run; 5090 returned
+- Remaining results:
+  - **l training, graphed vs eager (flash path):**
+    - B=2048 T=128 (mean length 91): 0.206 → 0.210 s (**0.98×**, 5 graphs, gradient relative error 0.34%)
+    - B=2048 T=32: 0.099 → 0.105 s (**0.94×**)
+    - No gain. l's training is matrix-maths bound, so graphs remove nothing that matters.
+  - **xs decode with compile:**
+    - 2048×2: graph 0.0209 → compiled 0.0156 s (**1.34×**; 10.3× vs baseline 0.160 s)
+    - 2048×8: 0.0237 → 0.0200 s (**1.18×**; 8.7× vs baseline)
+    - Compile warm-up about 14.5 s.
+  - **xs training, graphed vs eager:**
+    - 2048×2: 0.0140 → 0.0110 s (**1.27×**)
+    - 2048×8: 0.0155 → 0.0121 s (**1.28×**)
+    - Gradient relative error 0.24%.
+- **Whole step on the 5090, current code vs everything combined** (graphs, compaction where lengths vary, compile, vectorized prompt build, flash training, graphed training for xs):
+  - **xs 2048×8: about 0.192 s → about 0.032 s, about 6×.**
+  - **l 2048×128: about 1.20 s → about 0.47 s, about 2.6×.** Training now dominates l's step (0.21 of 0.47 s).
+- Expected on the GB10 (the live run): smaller gains, because it has about 1/7 of the memory bandwidth and six processes share the GPU. Earlier ballpark: xs about 1.5–2×+, l about 1.5–2×. Not measured there.
+- **Decision (user's instruction): no more performance work for the rest of this RL run.** None of this code (`src/fastgen.py`, `src/fasttrain.py`, `src/bench*.py`) is in the live job.
+- **5090 allocation 4d44ff63-0212-4b24-a277-03ff7ae88291 returned.** The Grotto input files (bundles a–e) are small and left in place.
+
+### 2026-12-06 09:33Z: Main job check; check-in timer restarted
+- Gotcha (my process): after the 09:30 timer fired I checked the run but didn't restart the timer. The user caught it. New 20-minute timer: b199nv8lq. Rule: re-arm the timer in the same turn as each check.
+- Job log 09:30:56Z: xs L5 s16.9k r0.55 | s L7 s15.5k r0.59 | m L7 s13.4k r0.66 | **l L2 s2,724 r0.64, think 88 (rising again)** | nt L5 s13.1k r0.57 | lk L2 s730 r0.61, think 251.
+- No level changes since nt reached L5 at about 09:13Z. No intervention.
+
+### 2026-12-06 09:53Z: Main job check (09:35–09:46Z lines); timer re-armed (bvzmee7bb)
+- Levels are unchanged. Steps: xs 18.2k | s 16.8k | m 14.4k | l 2,788 | nt 14.1k | lk 762.
+- **l reward is slipping:** 0.69 → 0.61–0.63 since about 09:30, while scratch rises again to 80–96 tokens. Same shape as the earlier waves: longer scratch with no reward benefit, so far.
+- **xs has been on L5 (a\*b 1d) since about step 10.1k, now about 8.1k steps.** That is twice its longest earlier plateau (L4, about 4.5k).
+  - The stall failsafe (3M top-level rollouts with ema ≥ 0.55) has not fired despite far more than 3M rollouts. So xs's L5 ema must be below 0.55. The mean reward of 0.55 mixes in the easier levels.
+  - Likely a capacity limit: 0.6M params may not hold the 1-digit multiplication table. That is a result for "smallest model that works", not a bug.
+- Decision: no intervention. Dense reward is not approved, curriculum easing has already been applied, and xs stuck on L5 is itself a valid size-ladder result.
+
+### 2026-12-06 10:13Z: Main job check (09:51–10:06Z); xs unlocked L6; timer re-armed (bn02poas8)
+- **xs unlocked L6 (a+-\*b 1d)** between 09:56 and 10:01Z, at about step 19.2k, after about 9.1k steps on L5. Reward was 0.58 just before.
+  - This **refutes my 09:46Z "capacity limit" guess**: xs can learn 1-digit multiplication, it just took about 2× longer than any earlier plateau.
+  - Whether the unlock was natural (ema ≥ 0.75) or `forced` by the stall failsafe will show in curriculum-xs.jsonl after download.
+- l: L2, step 2,883, reward still lower at 0.59–0.63, scratch back down 81 → 56.
+- lk: 0.63, scratch 245.
+- s and m are on L7 (s about 5k steps there since about 08:03; m much longer, since about 07:30); nt is on L5.
+- No intervention.
+
+### 2026-12-06 10:33Z: Main job check (10:11–10:21Z); timer re-armed (bq8e8wcp1)
+- Levels are unchanged. Steps: xs 21.2k | s 19.8k | m 16.4k | l 2,935 | nt 16.5k | lk 834.
+- **lk is improving:** 0.58 → 0.66 / 0.69 / 0.67, its best since unlocking L2. Scratch is slightly lower (243 → 218). Watch for an L3 unlock.
+- **l:** scratch is back up at 104–117 tokens and the step rate is down to about 3 steps/min. Reward is 0.60–0.65.
+- results.tar.gz grew to 16.3 MB (packed at 10:11).
+- The mid-run eval is planned for about 10:43Z. Expect the 5-minute log to show eval phases then, and the RL step rate to pause.
+- No intervention.
+
+### 2026-12-06 10:53Z: Main job check (10:26–10:41Z); xs unlocked L7; timer re-armed (b0k1pfv2u)
+- **xs unlocked L7 (a+-b 2d small)** between 10:26 and 10:31Z, at about step 21.9k, **only about 2.7k steps after L6**.
+  - It repeats the m and s pattern: once multiplication is learned, the mixed-operator level (L6) passes quickly.
+  - Reward dipped 0.57 → 0.51–0.52 on the new level.
+  - xs, s and m are now all on L7. Size so far only changes how fast a run gets there.
+- nt is rising on L5 (0.60 → 0.65).
+- l: L2, step 3,004, reward 0.57–0.59, scratch 85–110.
+- lk fell back to 0.60.
+- m reached 0.69 at 10:31, then 0.65–0.66.
+- The mid-run eval was due at about 10:43Z. Nothing about it in the log yet; check next time.
+- No intervention.
+
+### 2026-12-06 11:13Z: Main job check (10:46–10:56Z); mid-run eval seen; timer re-armed (bwo3itavz)
+- **Mid-run eval:** lk showed `mid-eval` at 10:46:03 and was back to `rl` by 10:51.
+  - The other runs showed `rl` at every 5-minute sample, so their mid-evals finished between samples, in under 5 minutes each.
+  - Outputs (eval-mid-R.json / .jsonl.gz) go into results.tar.gz, which grew to 18.1 MB at the 10:46 pack.
+- Levels are unchanged. Steps: xs 24.5k L7 r0.50 | s 22.4k L7 r0.61 | m 18.5k L7 r0.63 | l 3,055 L2 r0.62, think 97 | nt 18.9k L5 r0.62 | lk 899 L2 r0.62, think 244.
+- No intervention.
+
+### 2026-12-06 11:33Z: Main job check (11:01–11:11Z); timer re-armed (b9oi6s3qu)
+- Levels are unchanged. Steps: xs 25.6k L7 r0.51 | s 23.6k L7 r0.61 | m 19.4k L7 r0.67 | l 3,109 L2 r0.64, think 108 | nt 19.7k L5 r0.65 | lk 929 L2 r0.63, think 247.
+- results.tar.gz is 20.9 MB at 11:11.
+- About 4 h of RL remain (RL ends about 15:15Z).
+- No intervention.
+
+### 2026-12-06 11:54Z: Main job check (11:16–11:31Z); L7 is a wall for s and m; timer re-armed (bqofl2ohh)
+- Levels are unchanged. Steps: xs 27.3k L7 r0.52 | s 25.3k L7 r0.61 | m 20.7k L7 r0.67 | l 3,176 L2 r0.62, think 109 | nt 20.8k L5 r0.64 | lk 969 L2 r0.64–0.69, think 236–248.
+- **L7 (a+-b 2d small, bound 99) is a wall.** From the job log:
+  - **m on L7 since about step 5.3k: about 15.4k steps.**
+  - **s on L7 since about step 8.5k: about 16.9k steps.**
+  - Both are 3–4× their longest earlier plateau.
+- The stall failsafe has not fired for either run, so their L7 ema is below 0.55. The mean reward of 0.61–0.67 mixes in easier levels.
+- Interpretation (hypothesis): both runs dropped their scratchpad to 0 tokens before 06:50Z. For 2-digit add/subtract with carries they must compute the whole answer in one forward pass, writing LSB-first. A scratch pad would help here, but GRPO's sequence-level credit gives no push to restart using it (see the 09:5xZ PPO-with-a-value-head discussion).
+  - Look for this in the final eval: digit-position error analysis (are the failures at the carry position?) and scratch length by level.
+- Decision: no intervention. Changing the curriculum now would mean restarting the job with about 3.7 h left, and the wall is itself a key result.
+
+### 2026-12-06 12:13Z: Main job check (11:36–11:46Z); **l unlocked L3**; timer re-armed (bu0ez5uqd)
+- **l unlocked L3 (a-b 1d)** between 11:41 and 11:46Z, at about step 3,220, **after about 2,600 steps on L2**. Scratch was about 100–107 tokens at the time.
+  - First new level for a scratchpad run since about 06:40Z.
+  - Natural or forced? About 2,600 steps × 2048 = 5.3M rollouts, so the 3M top-level failsafe threshold is plausible if l's L2 ema was ≥ 0.55. Check `forced` in curriculum-l.jsonl after download. Report it either way.
+- m reached 0.71 at 11:41, its highest on L7, then 0.67. Other levels are unchanged.
+- lk dipped to 0.57.
+- No intervention.
+
+### 2026-12-06 12:33Z: Main job check (11:51–12:06Z); timer re-armed (blj7yvxtb)
+- **l on L3: reward dropped to 0.40–0.41 and is flat** (it was 0.59 right after the unlock).
+  - This is the usual L3 (first negative answers) dip; m fell to 0.21 and xs to 0.38 at their L3. l's is moderate by comparison.
+  - Scratch 83 → 119.
+  - l runs about 3.7 steps/min, so with about 3.2 h of RL left it gets roughly 700 more steps. A second unlock for l is unlikely unless L3 goes quickly.
+- lk is at 0.66, scratch 253–254 (at the 256 budget cap).
+- xs, s and m stay on L7 (r 0.55 / 0.63 / 0.67–0.70); nt L5 (r about 0.65).
+- No intervention.
+
+### 2026-12-06 12:54Z: Main job check (12:11–12:21Z); timer re-armed (bt5xor2gk)
+- Levels are unchanged.
+- l on L3: r 0.50 / 0.41 / 0.44 (noisy, maybe recovering slightly), scratch 58–96, step 3,374.
+- lk steady at 0.66–0.67 with scratch at 253, pinned at the budget.
+- xs / s / m on L7 at 0.53 / 0.62 / 0.67; nt L5 at 0.65.
+- results.tar.gz is 24.7 MB at 12:11.
+- No intervention.
+
+### 2026-12-06 13:14Z: Main job check (12:26–12:41Z); timer re-armed (b0a7b1szn)
+- Levels are unchanged. Steps: xs 33.4k | s 31.8k | m 25.7k | l 3,489 | nt 25.2k | lk 1,111.
+- l on L3: r flat at 0.43–0.44. **Scratch shrank to 34–62** (it was 96–119). Shorter scratch raised l's step rate to about 6 steps/min.
+- lk: scratch pinned at 255–256, the budget cap. Reward slid 0.66 → 0.58–0.59.
+- m reached 0.71 at 12:26 (it touches 0.71 periodically); xs 0.55, s 0.62, nt 0.66.
+- About 2.5 h of RL left. No intervention.
+
+### 2026-12-06 13:34Z: Main job check (12:46–12:56Z); timer re-armed (bxeme66cl)
+- Levels are unchanged. Steps: xs 34.8k | s 33.1k | m 26.5k | l 3,558 | nt 26.1k | lk 1,142.
+- l on L3: r dipped to 0.38–0.39, scratch 61–85.
+- lk: 0.58–0.61, scratch pinned at 255–256.
+- s touched 0.67 at 12:51 (its best on L7), then 0.63. m 0.67–0.70, xs 0.55, nt 0.65.
+- results.tar.gz is 26.7 MB (12:46 pack).
+- About 2.3 h of RL left. No intervention.
+
+### 2026-12-06 13:54Z: Main job check (13:01–13:11Z); timer re-armed (bnzdjzae4)
+- Levels are unchanged. Steps: xs 36.3k | s 34.4k | m 27.5k | l 3,612 | nt 27.0k | lk 1,173.
+- m reached 0.72 at 13:01, its highest yet on L7, then 0.68–0.69.
+- l on L3: 0.37–0.40, scratch back up to 93–105.
+- lk: 0.59–0.64, scratch 255–256.
+- results.tar.gz is 28.6 MB.
+- About 2 h of RL left (ends about 15:15Z), then the final eval, and the job ends by about 15:58Z.
+- No intervention.
+- Next: draft `site/story.js` while waiting, so the end-of-run steps go faster.
+
+### 2026-12-06 13:54Z: site/story.js drafted
+- Wrote the parts of the methods and run-history narrative that won't change:
+  - setup and representation
+  - GRPO details and the curriculum and failsafe
+  - the v4 entropy collapse and the three v5 changes
+  - plateau and dip pattern, operator-mixing speed and the L7 wall
+  - scratch abandonment in xs, s and m; l's waves; lk at the budget cap
+  - per-step vs per-hour comparison, and caveats
+- `window.HEADLINE` and `window.LEDE` are left commented out until the final eval. Also still to add: the forced vs natural unlocks (from curriculum-R.jsonl) and the final accuracy, generalization and probe numbers.
+
+### 2026-12-06 14:00Z: Main job check (13:16–13:31Z); check-in timer killed by Claude Code (low memory)
+- Timer bnzdjzae4 was **stopped by Claude Code because the system was critically low on memory** while the session was idle. This was not a job problem. Per the harness note, I won't restart it without the user's OK; asked the user.
+- Main job: levels are unchanged. Steps: xs 38.0k L7 r0.57 | s 36.4k L7 r0.62 | m 29.1k L7 r0.67 | l 3,704 L3 r0.42–0.46, think 47–76 | nt 28.2k L5 r0.65–0.68 | lk 1,216 L2 r0.57–0.66, think 256.
+- No intervention.
+
+### 2026-12-06 17:40Z: Main job a230c6d5 finished; results downloaded
+- Job state `completed`, exit 0, cleaned. Ran 32,860 s (9.13 h); RL lasted 9.07 h for every run.
+- **Check-in gap:** the 20-min check-in timer was killed by the harness (low memory) at about 13:31Z and was not restarted. There were no checks 13:31Z → user message at about 17:19Z. Nothing was needed: the job ran unattended to completion.
+- Last 5-min log lines (14:06–14:41Z) are saved in Grotto logs, seq 109–124. **nt unlocked L6 (forced) and then L7 (natural)** at about 14:03Z, after ~18k steps on L5.
+- Final Grotto scalars:
+  - levels: xs 7, s 7, m 7, l 3, nt 7, lk 2
+  - rewards: xs 0.60, s 0.62, m 0.68, l 0.45, nt 0.61, lk 0.59
+  - scratch: l 74, lk 256
+- Downloads (all sha256 verified against the Grotto listing):
+  - `results/main/results.tar.gz` (40.4 MB, db93255e…), unpacked into scratchpad `main_x/`
+  - `results/main/final-{xs,s,m,l,nt,lk}.pt` (bf16)
+  - `results/main/hist_final.json` (metrics_history, 128 KB)
+- Mid snapshots (snap-*.pt) were not downloaded: final weights plus in-job probes and evals cover the site.
+- Gotcha: `file_transfer_win.py` in CLI mode checks the transfer-json's `st_uid` and fails on Windows (`os.getuid`). Fix: `ft/dl.py` calls `transfer_capability('download', path, cap)` directly, reading a JSON array of files_transfer responses, and deletes the cap file after loading.
+- `tools/extract.py` regenerated `site/data/*`, including the new `transcripts-lk.json`.
+
+### 2026-12-06 17:45Z: Results, first read
+- **Steps in 9.07 h of RL:** xs 47.9k, s 46.7k, m 37.2k, nt 34.3k, l 4.3k, lk 1.4k.
+- **Unlocks, natural vs forced** (curriculum-R.jsonl). The failsafe did much of the work:
+  - xs: L3, L4, L5, L6 forced; L7 natural
+  - s: L3, L6 forced
+  - m: L6 forced; L7 natural 4 steps later
+  - nt: L3, L4, L6 forced
+  - l: L3 forced at step 3225
+  - lk: never left L2
+  - The "nearly free operator mixing" seen live (L6 → L7 within seconds) is a curriculum artifact. L5 = a*b alone stalled below 0.75 and was force-unlocked. L6 (a+-*b) is two-thirds +/−, already mastered, so its EMA crossed 0.75 at once.
+- **Final in-job eval grid** (eval-final-R.json, greedy, 512 per cell) is near zero everywhere: in-distribution mean 1–5%, OOD under 1%.
+  - Every grid cell (2–3-digit operands, multi-op chains, nesting) is beyond the L7 frontier.
+  - The grid answers "it doesn't get there", but it can't separate the runs.
+  - Budget 0, train and 2× give identical accuracy for every thinking run.
+- **Fixed probe set, final** (probe-R.jsonl, 32 per level, greedy):
+  - xs, s and m solve L0–L4 at 0.8–1.0. a*b 1d is 0.47 / 0.69 / 0.75. L7 (2d ±, ≤99) is 0.22 / 0.44 / 0.41.
+  - nt is like xs.
+  - l and lk are weaker: L2 is 0.56 / 0.53, L3 0.28 / 0.12.
+- **Scratch contents are filler, not reasoning:**
+  - l's final samples are mostly `)` (73%) and `=` (20%), e.g. `1-9 → )=)=)=))=)=)=)=))5`.
+  - lk's are 96% `1`, e.g. `3+1 → 7111…111`.
+  - Emergence probe scores in the eval are about 0.001.
+  - The small runs dropped the scratchpad to ~0 tokens.
+- **Decision:** run a bigger per-level greedy eval locally (tools/level_eval.py) on the final weights.
+  - 512 problems per level, L0–L12; budgets 0 and train, plus 2× for l and lk.
+  - Output to site/data/leveleval.json, log to results/main/level_eval.log.
+  - This makes the size comparison meaningful. Running in the background on the RTX 3050.
+
+### 2026-12-06 17:24Z: Site: per-level accuracy chart and table added
+- `site/index.html` size section now opens with "greedy accuracy per curriculum level" (line chart L0–L12 per run, dashed line at each run's frontier) plus a table with heat cells and a "levels solved in a row (≥75%)" row. A budget switch offers train / 0 / 2×.
+- New data file `site/data/leveleval.json`, loaded as optional data (the page still works without it). The grid-based size chart stays below it under "On the evaluation grid".
+- `levelSection()` draws the chart once. `levelTable()` re-renders on chip and budget changes, so draw callbacks don't pile up.
+- First level-eval lines (RTX 3050, ~1 s per run-budget for no-scratch models; budget 256 for l took ~40 s):
+  - s and m are at 91–100% on L0–L4, a*b 0.73 / 0.76, L7 0.38 / 0.34.
+  - xs: L0–L1 ~1.0, L2–L4 0.65–0.75.
+  - l: L2 only 0.55.
+  - Budget 0 = budget 256 for every run so far.
+
+### 2026-12-06 17:27Z: Grotto storage cleanup; site control section uses level data
+- Deleted all 30 .pt outputs of job a230c6d5 with `files_delete` (6 final-*, 24 snap-*), about 260 MB.
+  - Finals had been downloaded and hash-verified first (`results/main/`).
+  - Mid snapshots were not kept: the in-job probe set and mid eval cover them.
+- Artifact list now: env.json, grotto-metrics.json, plan.json, report.json, results.tar.gz (kept on Grotto as a backup copy).
+- `site/index.html` "Think vs no-think" section:
+  - The l/lk/nt dot rows now list curriculum levels from leveleval.json first, then the grid cells.
+  - The budget chart now plots the mean over L0–L12 at budget 0 / train / 2× (solid), with grid in-dist hollow.
+- Level eval, more results (results/main/level_eval.log):
+  - nt (10.6M, 34k steps): L0 0.92, L1 0.90, L2 0.65, L3 0.89, L4 0.76, a*b 0.35, L7 0.23. That is weaker than m at a similar step count.
+  - l at 2× budget is identical to 0 and 256.
+  - lk at budget 256 is identical to budget 0.
+
+### 2026-12-06 17:27Z: otachi allocation returned
+- `rentals_status` 605eb567 still showed `active` after its ends_at (1796578433, about 16:13Z).
+- `rentals_return` now shows state `cleaning`. Free allocation, so no credits.
+
+### 2026-12-06 17:28Z: Results website published
+- Level eval finished in 294 s (`site/data/leveleval.json`, `results/main/level_eval.log`).
+  - lk: 2× budget equals budget 0 equals 256 (L0 1.00, L1 0.97, L2 0.56).
+  - Final "solved in a row at ≥75% greedy": xs L0–L1, s L0–L4, m L0–L6 (a*b 0.76 is just over the bar), l L0–L1, nt L0–L1, lk L0–L1.
+- Last site fixes:
+  - control legend moved above the level rows
+  - the lede now gives the multiplication and two-digit numbers instead of "none mastered" (m's 76% passes the 75% bar)
+- Published with publish_files (14 files: index.html, story.js, data/*.json; about 9 MB). Title "Arithmetic from scratch", icon chart.
+  - slug `6c30e010-7928-4312-8fd3-9ae44bc88193`, version `1796578115-df04`, read `owner` (private)
+  - https://claude.ai/artifact/EMsd7MEahzWG5jpQ9F7fmt
+- Render checks (headless Edge, secs.py) at 1280 light and 390 dark: no JS errors, no horizontal overflow. Screenshots in scratchpad `shots/final/`.

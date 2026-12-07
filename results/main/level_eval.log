@@ -1,0 +1,16 @@
+C:\Users\donut\AppData\Local\Temp\claude\s\928851040440\scratchpad\bench\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:307: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:84.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+xs budget 0 L0:1.00 L1:0.98 L2:0.65 L3:0.75 L4:0.67 L5:0.41 L6:0.58 L7:0.24 L8:0.33 L9:0.04 L10:0.10 L11:0.18 L12:0.02 1s
+xs budget 256 L0:1.00 L1:1.00 L2:0.73 L3:0.75 L4:0.72 L5:0.41 L6:0.62 L7:0.25 L8:0.33 L9:0.04 L10:0.10 L11:0.18 L12:0.02 3s
+s budget 0 L0:1.00 L1:1.00 L2:1.00 L3:0.98 L4:1.00 L5:0.73 L6:0.90 L7:0.38 L8:0.38 L9:0.03 L10:0.08 L11:0.31 L12:0.02 4s
+s budget 256 L0:1.00 L1:1.00 L2:1.00 L3:0.98 L4:1.00 L5:0.73 L6:0.90 L7:0.38 L8:0.38 L9:0.03 L10:0.08 L11:0.31 L12:0.02 5s
+m budget 0 L0:1.00 L1:1.00 L2:0.91 L3:0.98 L4:0.94 L5:0.76 L6:0.90 L7:0.34 L8:0.38 L9:0.03 L10:0.09 L11:0.29 L12:0.02 7s
+m budget 256 L0:1.00 L1:1.00 L2:0.91 L3:1.00 L4:0.95 L5:0.76 L6:0.90 L7:0.34 L8:0.38 L9:0.03 L10:0.09 L11:0.29 L12:0.02 8s
+l budget 0 L0:1.00 L1:0.94 L2:0.55 L3:0.20 L4:0.31 L5:0.04 L6:0.24 L7:0.11 L8:0.28 L9:0.07 L10:0.06 L11:0.08 L12:0.01 10s
+l budget 256 L0:1.00 L1:0.94 L2:0.55 L3:0.20 L4:0.31 L5:0.04 L6:0.24 L7:0.11 L8:0.27 L9:0.07 L10:0.07 L11:0.08 L12:0.01 49s
+l budget 512 L0:1.00 L1:0.94 L2:0.55 L3:0.20 L4:0.31 L5:0.04 L6:0.24 L7:0.11 L8:0.28 L9:0.07 L10:0.06 L11:0.08 L12:0.01 129s
+nt budget 0 L0:0.92 L1:0.90 L2:0.65 L3:0.89 L4:0.76 L5:0.35 L6:0.63 L7:0.23 L8:0.29 L9:0.13 L10:0.14 L11:0.18 L12:0.01 130s
+lk budget 0 L0:1.00 L1:0.97 L2:0.56 L3:0.11 L4:0.29 L5:0.02 L6:0.21 L7:0.10 L8:0.27 L9:0.07 L10:0.05 L11:0.08 L12:0.01 131s
+lk budget 256 L0:1.00 L1:0.97 L2:0.56 L3:0.11 L4:0.29 L5:0.02 L6:0.21 L7:0.10 L8:0.27 L9:0.06 L10:0.05 L11:0.08 L12:0.00 175s
+lk budget 512 L0:1.00 L1:0.97 L2:0.56 L3:0.08 L4:0.28 L5:0.02 L6:0.20 L7:0.09 L8:0.27 L9:0.07 L10:0.05 L11:0.08 L12:0.00 294s
+done 294s

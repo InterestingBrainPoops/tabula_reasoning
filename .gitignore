@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Generated upload bundles (rebuild with tools/bundle.py)
+bundle/
+
+# Model checkpoints and raw result archives (too large; kept locally)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+results/**/*.tar.gz
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local Claude settings
+.claude/settings.local.json
