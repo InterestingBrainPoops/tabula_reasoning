@@ -99,12 +99,12 @@ def pack(work, out):
     return os.path.getsize(os.path.join(out, 'results.tar.gz'))
 
 
-def export_weights(work, out, runs, budget=220 * 2 ** 20):
+def export_weights(work, out, runs, budget=220 * 2 ** 20, finals_only=False):
     """copy bf16 final weights, then mid-run snapshots, while total output stays under budget."""
     def used():
         return sum(os.path.getsize(p) for p in glob.glob(os.path.join(out, '*')) if os.path.isfile(p))
     cands = [os.path.join(work, f'final-{r}.pt') for r in runs]
-    snaps = {r: sorted(glob.glob(os.path.join(work, f'snap-{r}-*.pt'))) for r in runs}
+    snaps = {r: [] if finals_only else sorted(glob.glob(os.path.join(work, f'snap-{r}-*.pt'))) for r in runs}
     for r in runs:  # the middle snapshot of every run first
         if snaps[r]:
             cands.append(snaps[r][len(snaps[r]) // 2])
@@ -307,7 +307,7 @@ def main():
     for b in ('report.json', 'env.json', 'plan.json'):
         shutil.copyfile(os.path.join(work, b), os.path.join(out, b))
     print('packed results.tar.gz bytes', pack(work, out), flush=True)
-    rep['export'] = export_weights(work, out, runs, budget=a.export_mib * 2 ** 20)
+    rep['export'] = export_weights(work, out, runs, budget=a.export_mib * 2 ** 20, finals_only=a.preflight)
     with open(os.path.join(out, 'report.json'), 'w') as f:
         json.dump(rep, f, indent=1, default=str)
     write_metrics(mfile, dict(progress=100, stage='done', finished=len(runs), resolved=len(runs), total=len(runs),

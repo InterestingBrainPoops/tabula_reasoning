@@ -153,8 +153,11 @@ class Frontier:
         return p
 
     def sample(self, k, rng):
-        """k prompts: frontier (by ph(1-ph)+eps), rehearsal (ph > 0.9) and probe (ph < 0.05 or a probe-status
-        level) shares. Returns problems, item ids, pool labels."""
+        """k prompts: frontier (by ph(1-ph)+eps), rehearsal (ph > 0.9) and probe (ph < 0.05) shares.
+        In a probe-status level, problems not yet visited sit in the probe pool, so a new level cannot flood
+        the frontier; once visited they are pooled by ph like any other. (In job fad2f673 every problem of a
+        probe-status level stayed in the probe pool, and a 92%-solved level took most of the probe share.)
+        Returns problems, item ids, pool labels."""
         fr_i, fr_w, re_i, re_w, pr_i, pr_w = [], [], [], [], [], []
         for li in range(self.n):
             st = self.status[li]
@@ -162,7 +165,7 @@ class Frontier:
                 continue
             for i in self.items[li]:
                 p, w = self.ph[i], self.nom[i]
-                if st == PROBE or p < 0.05:
+                if p < 0.05 or (st == PROBE and not self.visits[i]):
                     pr_i.append(i); pr_w.append(w)
                 elif p > 0.9:
                     re_i.append(i); re_w.append(w)
