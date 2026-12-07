@@ -80,6 +80,26 @@ def read_status(out, r):
         return {}
 
 
+def print_level_evals(work, runs, seen):
+    """print each run's newest per-level greedy eval to the job log, so accuracy measured directly can be read
+    while the job runs (the files themselves only leave the job in results.tar.gz at the end)."""
+    for r in runs:
+        pth = os.path.join(work, f'leveleval-{r}.jsonl')
+        try:
+            size = os.path.getsize(pth)
+            if size == seen.get(r):
+                continue
+            with open(pth, 'rb') as f:
+                f.seek(max(0, size - 400000))
+                last = f.read().decode('utf-8', 'replace').strip().splitlines()[-1]
+            d = json.loads(last)
+            seen[r] = size
+            print(f'LEVELEVAL {r} tag={d.get("tag")} step={d.get("step")} ro={(d.get("rollouts") or 0) / 1e6:.2f}M n={d["levels"][0]["n"]} | '
+                  + ' '.join(f'{q["level"]}:{q["acc"]:.2f}' for q in d['levels']), flush=True)
+        except Exception:
+            pass
+
+
 def pack(work, out):
     """everything except weights -> out/results.tar.gz (atomic). Grotto caps output file count and total size,
     so per-run files live in `work` and only this bundle + selected weights are exported."""
@@ -206,7 +226,9 @@ def main():
     pack_every = 120 if a.preflight else 1800
     killed = []
     util = []  # GPU utilisation samples (phase 0 timing)
+    seen_le = {}
     while True:
+        print_level_evals(work, runs, seen_le)
         try:
             u = subprocess.run(['nvidia-smi', '--query-gpu=utilization.gpu', '--format=csv,noheader,nounits'],
                                capture_output=True, text=True, timeout=10).stdout.split()
@@ -270,6 +292,7 @@ def main():
                     procs[r][0].kill()
             break
         time.sleep(15)
+    print_level_evals(work, runs, seen_le)
     rc = {r: p.poll() for r, (p, _) in procs.items()}
     print('exit codes', rc, 'killed', killed, flush=True)
 
