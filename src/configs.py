@@ -64,6 +64,8 @@ COMMON = dict(
     loss_norm='token',       # change 6: 'segment' = separate token means for answer and scratch
     scratch_weight=1.0,
     fr_alpha=0.3, fr_eps=0.02, fr_split=(0.75, 0.10, 0.15),
+    fr_weight='variance',    # frontier weight: 'variance' = ph(1-ph)+eps | 'unsolved' = (1-ph)+eps, for runs where
+                             # all-wrong groups also teach (owner, 2026-12-07)
     fr_track_max=5000,       # levels with at most this many distinct problems are tracked per problem
     fr_bucket_init=4000,     # generator draws used to find a bucketed level's strata
     fr_stuck_visits=50,      # all-wrong visits in a row with the same top answer before a problem counts as stuck
@@ -82,8 +84,8 @@ COMMON = dict(
 LR_ALL = 5.0e-4
 _ALL = dict(vec_prompt=True, canonical_answers=True)
 _FIX0 = dict(_ALL, skip_signal_free=True, sched='rollouts')
-_SIGNAL = dict(_FIX0, zv_mode='neg_only', zv_sat='answer', sampler='variance', unlock='coverage',
-               ans_ent_scope='level')
+_SIGNAL = dict(_FIX0, zv_mode='neg_only', zv_sat='answer', sampler='variance', fr_weight='unsolved',
+               unlock='coverage', ans_ent_scope='level')
 ARMS = {
     'A': dict(_ALL),                            # control: v5 algorithm and curriculum (plumbing fixes, strict answers)
     'B': dict(_SIGNAL, levels='bridge'),        # signal fix: changes 0-5
@@ -100,6 +102,10 @@ VARIANTS = {
     'w16': dict(zv_sat=False, zv_weight=16.0),
     'tok': dict(zv_sat='token'),                 # saturation-aware push per token (job fad2f673's 'sat')
     'nf': dict(ans_ent_scope='off'),             # entropy floor off
+    'toknf': dict(zv_sat='token', ans_ent_scope='off'),
+    'var': dict(fr_weight='variance'),           # frontier weight as first specified
+    'af': dict(levels='bridge_add'),             # bridge and two-digit + - ahead of multiplication
+    'afc': dict(levels='v5_add'),
     'z1': dict(zv_weight=1.0),
     # job fad2f673 only (padded answers still counted there):
     'sat': dict(zv_sat='token', canonical_answers=False),

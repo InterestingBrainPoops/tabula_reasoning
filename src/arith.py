@@ -398,7 +398,7 @@ def enum_problems(name):
     return _ENUM[name]
 
 
-def _bridge_levels():
+def _bridge_levels(add_first=False):
     E = lambda key, name, d=2: dict(ops=(1, 1), digits=d, opset='+-', nested=0.0, depth=None, name=name,
                                     bound=10 ** 6, enum=key)
     bridge = [E('b1', 'B1 copy 2-digit'), E('b2', 'B2 2-digit identity'), E('b3', 'B3 tens plus units'),
@@ -406,14 +406,21 @@ def _bridge_levels():
     bridge[0]['ops'] = (0, 0)
     # later levels: at least one operand with the full digit count (the v5 list keeps its inflated mix)
     rest = [dict(lv, full=True) if lv['digits'] >= 2 else dict(lv) for lv in LEVELS_V5[7:]]
-    return [dict(lv) for lv in LEVELS_V5[:7]] + bridge + rest
+    one = [dict(lv) for lv in LEVELS_V5[:7]]
+    if add_first:  # one-digit + and -, the bridge, two-digit + and -, and only then multiplication
+        return one[:5] + bridge + rest[:2] + one[5:] + rest[2:]
+    return one + bridge + rest
 
 
 LEVELS_BRIDGE = _bridge_levels()
+# Two-digit addition does not depend on multiplication, which was run 1's slowest level. These orders put the
+# bridge and the two-digit + and - levels ahead of it (proposed 2026-12-07; the owner's call).
+LEVELS_BRIDGE_ADD = _bridge_levels(add_first=True)
+LEVELS_V5_ADD = LEVELS_V5[:5] + LEVELS_V5[7:9] + LEVELS_V5[5:7] + LEVELS_V5[9:]
 
 
 def level_list(name):
-    return {'v5': LEVELS_V5, 'bridge': LEVELS_BRIDGE}[name]
+    return {'v5': LEVELS_V5, 'bridge': LEVELS_BRIDGE, 'bridge_add': LEVELS_BRIDGE_ADD, 'v5_add': LEVELS_V5_ADD}[name]
 
 
 def enumerate_level(spec, max_n=5000):
@@ -545,7 +552,7 @@ def probe_score(scratch_ids, inter_vals):
 def self_test(n=20000, seed=0):
     rng = random.Random(seed)
     assert human(num_str(1203)) == '1203' and human(num_str(-45)) == '-45'
-    for spec in LEVELS + LEVELS_BRIDGE + [x[4] for x in eval_grid()]:
+    for spec in LEVELS + LEVELS_BRIDGE_ADD + [x[4] for x in eval_grid()]:
         for _ in range(max(1, n // 60)):
             p = make_problem(rng, spec)
             assert p is not None, spec

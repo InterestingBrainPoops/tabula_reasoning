@@ -418,6 +418,8 @@ def main():
                 p['lvl'] = lv
                 problems.append(p)
             items = [fr.item_of(p['lvl'], p) for p in problems]
+        # waste: prompts spent on problems the tracker already counts as solved (ph > 0.9 before this step)
+        waste = sum(1 for i in items if i is not None and fr.visits[i] and fr.ph[i] > 0.9) / NP
         prompts = [encode(p['expr']) + [THINK] for p in problems for _ in range(G)]
         B = len(prompts)
         pos_off = [rng.randrange(cfg['pos_off_max']) for _ in range(NP) for _ in range(G)]
@@ -724,7 +726,8 @@ def main():
                    g_mixed=g_n[0], g_right=g_n[1], g_wrong=g_n[2], g_disc=g_n[3], g_polish=g_n[4],
                    lvlg={str(k): [v[0], round(v[1] / v[0], 5), v[2], v[3], v[4]] for k, v in lvl_g.items()},
                    n_zv=n_zv, zv_gshare=zv_gshare, mb=n_mb, mb_skip=n_skip,
-                   stuck=n_stuck, streak_max=max_streak, ret=round(ret, 4), n_once=n_once,
+                   stuck=n_stuck, streak_max=max_streak, ret=round(ret, 4), n_once=n_once, waste=waste,
+                   solved=sum(1 for i in fr.once if fr.ph[i] >= 0.9),
                    cov=[round(fr.coverage(i), 4) for i in range(min(NL, cur.top + 2))],
                    **stats)
         if pools is not None:
@@ -751,7 +754,8 @@ def main():
         step += 1
         tnow = now()
         write_status(dict(phase='rl', reward=sum(rew_hist[-20:]) / len(rew_hist[-20:]), think=rec['scratch'],
-                          rps=rec['rps'], wgv=rec['wgv'], mixed=g_n[0], stuck=n_stuck, ret=ret,
+                          rps=rec['rps'], wgv=rec['wgv'], mixed=g_n[0], stuck=n_stuck, ret=ret, waste=waste,
+                          solved=rec['solved'],
                           cov_top=fr.coverage(cur.top), prog=frac))
         if tnow - last_probe > cfg['probe_every']:
             do_probe('periodic')

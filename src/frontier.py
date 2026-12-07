@@ -159,13 +159,23 @@ class Frontier:
         probe-status level stayed in the probe pool, and a 92%-solved level took most of the probe share.)
         Returns problems, item ids, pool labels."""
         fr_i, fr_w, re_i, re_w, pr_i, pr_w = [], [], [], [], [], []
+        unsolved = self.cfg['fr_weight'] == 'unsolved'
         for li in range(self.n):
             st = self.status[li]
             if st == LOCKED:
                 continue
             for i in self.items[li]:
                 p, w = self.ph[i], self.nom[i]
-                if p < 0.05 or (st == PROBE and not self.visits[i]):
+                if unsolved:
+                    # owner, 2026-12-07: all-wrong groups teach now, so favour unsolved problems, about (1 - ph).
+                    # Only the unvisited problems of a probe-status level are held to the probe share.
+                    if st == PROBE and not self.visits[i]:
+                        pr_i.append(i); pr_w.append(w)
+                    elif p > 0.9:
+                        re_i.append(i); re_w.append(w)
+                    else:
+                        fr_i.append(i); fr_w.append(w * ((1 - p) + self.eps))
+                elif p < 0.05 or (st == PROBE and not self.visits[i]):
                     pr_i.append(i); pr_w.append(w)
                 elif p > 0.9:
                     re_i.append(i); re_w.append(w)
