@@ -171,6 +171,7 @@ def main():
     ap.add_argument('--preflight', action='store_true')
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--arm', default='')
+    ap.add_argument('--var', default='', help='a key of configs.VARIANTS (preflight tuning)')
     ap.add_argument('--rollout-budget', type=int, default=0)
     ap.add_argument('--set', default='', help='config overrides as JSON, e.g. {"zv_weight":0.1}')
     a = ap.parse_args()
@@ -178,12 +179,12 @@ def main():
     over = json.loads(a.set) if a.set else {}
     if a.rollout_budget:
         over['rollout_budget'] = a.rollout_budget
-    cfg = run_cfg(a.run, arm, **over)
+    cfg = run_cfg(a.run, arm, a.var or None, **over)
     if a.preflight:
         cfg.update(ckpt_every=240, snap_every=300, probe_every=180, transcript_every=240,
                    eval_n=48, eval_n_mid=16, level_eval_every=300)
     out = a.out
-    R = run_tag(a.run, arm, a.seed)
+    R = run_tag(a.run, arm, a.seed, a.var or None)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     smoke = bool(os.environ.get('ARITH_SMOKE'))
     if smoke:
@@ -234,7 +235,7 @@ def main():
         commit = buildinfo.COMMIT
     except Exception:
         commit = os.environ.get('ARITH_COMMIT')
-    meta = dict(run=R, size=a.run, arm=arm, seed=a.seed, rng_seed=seed, commit=commit, cfg=cfg,
+    meta = dict(run=R, size=a.run, arm=arm, var=a.var or None, seed=a.seed, rng_seed=seed, commit=commit, cfg=cfg,
                 params=model.n_params(), levels=levels, grid=[g[:4] for g in eval_grid()],
                 tracked=[len(fr.items[i]) if fr.tracked(i) else None for i in range(NL)],
                 vocab=TOKENS, torch=torch.__version__, start=t_start, rl_end=a.rl_end, end=a.end,
@@ -601,6 +602,14 @@ def main():
                 ratio = torch.exp((lp - lpo).masked_fill(~lm, 0.0))
                 A = adv[ii][:, None]
                 pg = -torch.minimum(ratio * A, ratio.clamp(1 - cfg['clip_lo'], 1 + cfg['clip_hi']) * A)
+                if cfg['zv_sat']:
+                    # all-wrong groups: -b*log(1-p). The logit gradient is b*p, so a confident wrong answer
+                    # (p near 1) is pushed hardest; the plain form's gradient b*(1-p) vanishes there.
+                    # Same stop as the clip: no push once the token's probability has fallen by clip_lo.
+                    neg = (A < 0) & zvr[ii][:, None]
+                    sat = A * torch.log1p(-lp.exp().clamp(max=1 - 1e-6))
+                    live = ratio.detach() >= 1 - cfg['clip_lo']
+                    pg = torch.where(neg, torch.where(live, sat, sat.detach()), pg)
                 return (pg * W).sum(), ratio, lm, lpo
 
             def term_gnorm(mb, sel):

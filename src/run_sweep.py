@@ -10,6 +10,22 @@ import argparse, datetime as dt, glob, json, os, shutil, subprocess, sys, tarfil
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def ensure_torch():
+    """the shared CUDA container on the RTX 5090 has no torch: install it once into /tmp (the Sparks have it)."""
+    try:
+        import torch  # noqa
+        return
+    except ImportError:
+        pass
+    tgt = os.path.join(tempfile.gettempdir(), 'tp')
+    print('installing torch into', tgt, flush=True)
+    subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q', '--no-cache-dir', '--target', tgt, 'torch',
+                           'numpy', '--index-url', 'https://download.pytorch.org/whl/cu128',
+                           '--extra-index-url', 'https://pypi.org/simple'])
+    sys.path.insert(0, tgt)
+    os.environ['PYTHONPATH'] = tgt + os.pathsep + os.environ.get('PYTHONPATH', '')
+
+
 def iso(t):
     return dt.datetime.fromtimestamp(t, dt.timezone.utc).isoformat()
 
@@ -116,6 +132,7 @@ def main():
     ap.add_argument('--resume-dir', default='')
     ap.add_argument('--rollout-budget', type=int, default=0)
     ap.add_argument('--set', default='', help='config overrides for every run, as JSON')
+    ap.add_argument('--export-mib', type=int, default=220, help='size budget of exported weights')
     a = ap.parse_args()
     out = os.environ.get('GROTTO_OUTPUT_DIR', os.path.join(HERE, 'out'))
     os.makedirs(out, exist_ok=True)
@@ -124,14 +141,17 @@ def main():
     mfile = os.environ.get('GROTTO_METRICS_FILE')
     sys.path.insert(0, HERE)
     from configs import run_tag
-    specs = {}  # tag -> (size, arm, seed)
+    specs = {}  # tag -> (size, arm, seed, variant)
     for r in a.runs.split(','):
         q = r.split(':')
-        size, arm, seed = (q[1], q[0], int(q[2]) if len(q) > 2 else 0) if len(q) > 1 else (q[0], None, 0)
-        specs[run_tag(size, arm, seed)] = (size, arm, seed)
+        sp = (q[1], q[0], int(q[2]) if len(q) > 2 else 0, q[3] if len(q) > 3 else None) if len(q) > 1 \
+            else (q[0], None, 0, None)
+        specs[run_tag(*sp)] = sp
     runs = list(specs)
     start = time.time()
     write_metrics(mfile, dict(progress=0, stage='env', finished=0, resolved=0, total=len(runs)))
+    ensure_torch()
+    start = time.time()  # the clock of the run starts after any install
     env = env_report(work)
     env['work'] = work
     if a.preflight:
@@ -156,11 +176,13 @@ def main():
     envv = dict(os.environ, PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True', PYTHONUNBUFFERED='1')
     procs = {}
     for r in runs:
-        size, arm, seed = specs[r]
+        size, arm, seed, var = specs[r]
         cmd = [sys.executable, os.path.join(HERE, 'grpo.py'), '--run', size, '--out', work,
                '--rl-end', str(rl_end), '--end', str(deadline), '--mid', str(mid)]
         if arm:
             cmd += ['--arm', arm, '--seed', str(seed)]
+        if var:
+            cmd += ['--var', var]
         if a.rollout_budget:
             cmd += ['--rollout-budget', str(a.rollout_budget)]
         if a.set:
@@ -250,11 +272,13 @@ def main():
         rd = os.path.join(work, 'resume_test')
         os.makedirs(rd, exist_ok=True)
         t0 = time.time()
-        size, arm, seed = specs[r0]
+        size, arm, seed, var = specs[r0]
         cmd = [sys.executable, os.path.join(HERE, 'grpo.py'), '--run', size, '--out', rd, '--rl-end',
                str(t0 + 45), '--end', str(t0 + 120), '--preflight', '--resume', os.path.join(work, f'checkpoint-{r0}.pt')]
         if arm:
             cmd += ['--arm', arm, '--seed', str(seed)]
+        if var:
+            cmd += ['--var', var]
         if a.set:
             cmd += ['--set', a.set]
         p = subprocess.run(cmd, capture_output=True, text=True, cwd=HERE, env=envv)
@@ -283,7 +307,7 @@ def main():
     for b in ('report.json', 'env.json', 'plan.json'):
         shutil.copyfile(os.path.join(work, b), os.path.join(out, b))
     print('packed results.tar.gz bytes', pack(work, out), flush=True)
-    rep['export'] = export_weights(work, out, runs)
+    rep['export'] = export_weights(work, out, runs, budget=a.export_mib * 2 ** 20)
     with open(os.path.join(out, 'report.json'), 'w') as f:
         json.dump(rep, f, indent=1, default=str)
     write_metrics(mfile, dict(progress=100, stage='done', finished=len(runs), resolved=len(runs), total=len(runs),

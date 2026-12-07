@@ -53,6 +53,8 @@ COMMON = dict(
     zv_mode='off',           # change 1: 'neg_only' | 'both': zero-variance groups get advantage -b / +(1-b)
     zv_weight=0.25,
     zv_b=(0.1, 0.5),         # clip range of the baseline b (running sampled pass rate of the problem's level)
+    zv_sat=False,            # all-wrong groups: minimise -b*log(1-p) instead of b*log(p). Same direction per token,
+                             # but the push scales with p, not (1-p), so it does not vanish on confident wrong answers
     sampler='level',         # change 2: 'variance' = per-problem / per-bucket frontier sampling
     unlock='ema',            # change 4: 'coverage' = unlock on per-problem coverage, no forced unlock
     ans_ent_scope='batch',   # change 5: 'level' = per-level entropy floor, never on mastered items | 'off'
@@ -86,14 +88,25 @@ ARMS = {
 }
 
 
-def run_cfg(size, arm=None, **over):
+# Preflight variants of an arm (Gate 1 tuning), e.g. --runs B:s:0:sat
+VARIANTS = {
+    'w4': dict(zv_weight=4.0),
+    'w16': dict(zv_weight=16.0),
+    'sat': dict(zv_sat=True),
+    'satnf': dict(zv_sat=True, ans_ent_scope='off'),
+}
+
+
+def run_cfg(size, arm=None, var=None, **over):
     """full config of one run. arm=None is the plain v5 run (as in job a230c6d5)."""
     cfg = dict(COMMON, **RUNS[size])
     if arm is not None:
         cfg.update(ARMS[arm], lr=LR_ALL, budget=0)  # phases 0-2: no arm uses a scratchpad
+    if var:
+        cfg.update(VARIANTS[var])
     cfg.update(over)
     return cfg
 
 
-def run_tag(size, arm=None, seed=0):
-    return size if arm is None else f'{arm}-{size}-s{seed}'
+def run_tag(size, arm=None, seed=0, var=None):
+    return size if arm is None else f'{arm}-{size}-s{seed}' + (f'-{var}' if var else '')
