@@ -696,3 +696,29 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - Whole-answer push, seeds 0 and 1; per-token push, seeds 0 and 1: two seeds each so seed noise is visible.
   - Floor off with each push form (`nf`, `toknf`).
   - `af` seeds 0 and 1: add-first order, so B1 is level 5 and a 40-minute run may reach it from scratch.
+
+### 2026-12-07 04:25Z: Owner decisions: add-first order, stall-open rule, launch when preflight 3 passes
+- Message at about 04:15Z: yes to the reordered list; launch as soon as preflight 3 passes the revised gate; no further changes before launch; add a stall rule only if it is a few lines (a level with no coverage gain in about 5M rollouts opens the next one alongside it, logged as stall-opened and still trained).
+- Commit 60238fa: `fr_stall_open` (5,000,000 in arms B, C, D; 0 = off). About a dozen lines in `frontier.advance`. Event kind `stall-open` with `forced=True` and the stalled level's index. Arms B and D default to `bridge_add`, arm C to `v5_add`.
+- Smoke test with the threshold cut to 300 rollouts (scratchpad `smk10/`): B, C, D and A all ran to the final eval; stall-open fired in a chain as intended.
+
+### 2026-12-07 04:25Z: Preflight 2 results (job 2670361a): the whole-answer push fails, the per-token push works under strict answers
+- Job exit 0. `results/phase1/job-2670361a/` (results.tar.gz sha256 cf02f402…, verified; runstats.json). Unpacked in scratchpad `pf2_x/`. Seven runs, strict answers, variance weight, no pool fix; GPU utilisation mean 94%.
+
+| Run | Rollouts | Coverage L0, L1, L2, L3 | Stuck at end | Retention | Revised gate |
+|---|---|---|---|---|---|
+| B-s-s0 (whole-answer) | 3.02M | 1.00, 1.00, 0.61, 0.00 | 0 | 1.00 | FAIL (L2) |
+| -nf (whole-answer, floor off) | 4.06M | 1.00, 0.84, 0.46 | 0 | 1.00 | FAIL |
+| -z1 (whole-answer, weight 1) | 3.49M | 1.00, 0.85, 0.47 | 0 | 0.98 | FAIL |
+| C-s-s0 (whole-answer, v5 list) | 3.38M | 1.00, 0.80, 0.44 | 0 | 0.98 | FAIL |
+| -tok (per-token) | 3.13M | 1.00, 0.98, 1.00, 0.64 | 1 | 0.94 | FAIL (retention 0.941, 1 stuck) |
+| -plain (first spec) | 5.76M | 1.00, 0.96, 0.64, 0.00 | 23 | 1.00 | FAIL |
+| A-s-s0 (control) | 7.26M | 1.00, 1.00, 0.55, 0.88, 0.72, 0.23 | 67 | 1.00 | FAIL |
+
+- **Why the whole-answer push fails.** The model escapes by writing long, diffuse answers. Of B-s-s0's sampled wrong answers, 286 of 343 are 24 digits (the cap), e.g. 9+7 → 948887688884398488683887; tokens per rollout rose from 5.0 to 12.5–13.9. The probability of any one such answer is near zero, so −b·log(1 − P) has no gradient (gradient norm 0.000 on most steps in the local run) and no reward ever arrives. The same happened in the local run of the same arm with the pool fix (`results/phase1/local-pfB2/`: L2 stuck at 0.54 from 1M to 4M rollouts, stall alarm at 3.59M) and in -nf, -z1 and C.
+- **Per-token push under strict answers:** wrong answers stay short (173 of 259 are 1–2 digits), mixed share 41–65%, L2 fully covered by 3.1M rollouts and L3 at 0.64. It misses the revised gate narrowly: retention moved between 0.94 and 0.96 through the run, and one problem was stuck at the end.
+- So strict answers are fine; the regression the owner warned about came from the whole-answer form, and their caution to keep one strict + per-token run is what separated the two.
+- Control A under strict answers behaves like run 1: unlocks to level 5 on the noisy average with 67 stuck problems and level 2 at 0.55.
+- **Decision:** arms B, C and D switch to `zv_sat='token'` (commit dd157a8). This is the config the gate can pass; preflight 3's two `tok` seeds test it with the new sampler weight. Launch bundle: commit dd157a8, 47,108 bytes, sha256 fb3dde77…, file id `a526b617-9dce-4c76-9c1e-be6f2aa1dca1`.
+- Local check of the launch config started at 04:22Z (RTX 3050, 45 minutes, `B:s:0:tok` at commit 60238fa = per-token push, add-first order, stall rule): scratchpad `pfB3_work/`.
+- Preflight 3 as queued spends five of its eight runs on the whole-answer form (B ×2, nf, af ×2). Left as queued, as instructed. Its `tok` ×2 and `toknf` runs are the ones that decide the launch.
