@@ -863,3 +863,7 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - `both25` was chosen on two seeds at about 4M rollouts, where seed-to-seed spread was large. Old levels may still wobble.
   - Checkpoints are not exported, so a crash loses weights (metrics and evals survive in the 30-minute `results.tar.gz`).
 - Not polling. One start check, then post-hoc analysis.
+
+### 2026-12-07 07:12Z: Branch pushed to GitHub
+- `git push -u origin next-run-signal-fix`: 39 commits ahead of `main`, tip 0-next (the launch log entry). Checked first that no tracked file holds a transfer token or a personal address.
+- `main` is unchanged; no pull request opened.
