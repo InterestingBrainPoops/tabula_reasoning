@@ -771,3 +771,29 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - Job `8b3e6f62-155e-4e81-ab3f-3a97d6f1d408`, timeout 4,500 s. Args: `--preflight --preflight-minutes 47 --runs B:s:0,B:s:1,B:s:0:both,B:s:1:both,B:s:0:both25,B:s:1:both25 --rollout-budget 60000000`.
   - Six runs so each gets about 8M rollouts, enough to pass the level openings where the local run dipped.
   - `B-s-s0`, `B-s-s1`: the launch config. `-both`: all-right groups reinforced. `-both25`: the same with a 25% rehearsal share.
+
+### 2026-12-07 05:20Z: Preflight 3 results (job 0a5a1070): both per-token seeds pass the owner's launch rule; launch held for preflight 4
+- Job exit 0, all eight runs exit 0. `results/phase1/job-0a5a1070/` (results.tar.gz sha256 1fa3e1e8…, verified; runstats.json). Unpacked in scratchpad `pf3_x/`. Its 8 final weights deleted from Grotto.
+- Strict answers, pool fix, unsolved-favouring weight, **multiplication-first** order (`bridge`) except the two `af` runs. About 3–4M rollouts each. GPU utilisation mean 95%.
+
+| Run | Rollouts | Retention, last tenth | Lowest retention | Stuck at end | Coverage L0–L4, then next levels |
+|---|---|---|---|---|---|
+| B-s-s0-tok (per-token) | 2.81M | 0.985 | 0.63 | 2 | 1.00, 1.00, 0.99, 0.99, 1.00; a×b 0.85; mixed 1d 0.94 |
+| B-s-s1-tok (per-token) | 2.90M | 0.995 | 0.58 | 2 | 0.90, 1.00, 1.00, 0.99, 1.00; a×b 0.98; mixed 1d 0.97 |
+| B-s-s0-toknf (per-token, floor off) | 3.04M | 0.989 | 0.67 | 0 | 1.00, 1.00, 1.00, 0.99, 0.99; a×b 0.90; 0.96 |
+| B-s-s0 (whole-answer) | 4.13M | 0.970 | 0.80 | 0 | 1.00, 1.00, 0.97, 0.97, 0.98; a×b 0.55 |
+| B-s-s1 (whole-answer) | 3.55M | 0.989 | 0.73 | 0 | 1.00, 0.98, 0.99, 1.00, 0.99; a×b 0.66 |
+| B-s-s0-nf (whole-answer, floor off) | 3.28M | 0.986 | 0.69 | 1 | 1.00, 1.00, 1.00, 1.00, 0.99; a×b 0.80; 0.94 |
+| B-s-s0-af (whole-answer, add-first) | 3.66M | 0.986 | 0.81 | 0 | 1.00, 1.00, 0.99, 0.99, 0.99; B1 0.02 |
+| B-s-s1-af (whole-answer, add-first) | 2.92M | 0.972 | 0.73 | 0 | 0.90, 0.98, 0.98, 0.95, 0.97 |
+
+- **Owner's launch rule** (both per-token seeds: retention ≥ 0.90 and at most two stuck problems): **met.** 0.985 and 0.995; 2 and 2 stuck in the last tenth (3 and 2 at most in the window).
+- Other readings:
+  - The per-token runs covered **one-digit multiplication to 85% and 98%** within 2.9M rollouts (exhaustive greedy 0.76 and 0.86). Run 1 reached 73–76% after 96M.
+  - The unsolved-favouring weight fixed the whole-answer form's dead state on one-digit levels (it stalled at level 2 in preflight 2 and now covers levels 0–4), but per-token is still ahead on multiplication, and the whole-answer `af` run sat at 2% on B1.
+  - The entropy floor shows no clear effect under strict answers: per-token with and without it are within noise of each other (one seed without).
+  - Waste is 12% in every run.
+- **Retention dips are routine and recover.** In both per-token seeds retention fell to about 0.6 at its lowest and 18% of steps were below 0.90, mostly in the first 1M rollouts; both ended at 0.99.
+- **The tracker's retention is optimistic.** A solved problem is only re-checked through the 10% rehearsal share, so forgetting shows late. Final exhaustive greedy accuracy on copy-1-digit was 0.70 (seed 0) and 0.90 (seed 1) while the tracker still listed that level at 1.00 and 0.90 coverage. Other one-digit levels were 0.93–1.00 greedy.
+- **Throughput:** 0.070M rollouts a minute per per-token run with eight sharing (update 1.1 s, generation 0.5 s per step). At that rate 60M rollouts takes about 14 hours, not the 7–9 I estimated from the six-run job. Five of these eight were slower whole-answer runs, so eight per-token runs should be somewhat faster.
+- **Decision: launch held until preflight 4 ends (about 06:08Z).** The rule is met on the two runs it names, but those ran 2.9M rollouts on the multiplication-first order. The local run of the actual launch order went to 7.6M and ended at 0.87 (0.73 at the last step). Preflight 4 has two seeds of the launch config at about 8M rollouts. If both meet the same rule there, I launch without further input; if not, the numbers go to the owner. The owner was told at 05:12Z and can override either way.

@@ -1,0 +1,1276 @@
+{
+ "B-s-s0-af": {
+  "steps": 1466,
+  "minutes": 34.4,
+  "steps_per_min": 42.6,
+  "t_gen": 0.405,
+  "t_train": 0.88,
+  "rollouts_M": 3.66,
+  "top": 5,
+  "wgv": 0.0172,
+  "mixed": 0.123,
+  "right": 0.145,
+  "wrong": 0.732,
+  "polish_of_mixed": 0.5,
+  "signal_free_steps": 0.095,
+  "mb_skipped": 0.0,
+  "stuck_max": 3,
+  "cov": [
+   1.0,
+   1.0,
+   0.99,
+   0.99,
+   0.995,
+   0.0222,
+   0.0
+  ],
+  "zv_gshare": 0.152,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.1,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.008
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.05,
+    0.113
+   ],
+   [
+    "mastered",
+    0,
+    0.11,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.11,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.11,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.12,
+    0.197
+   ],
+   [
+    "mastered",
+    1,
+    0.25,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.25,
+    null
+   ],
+   [
+    "probe",
+    3,
+    0.26,
+    null
+   ],
+   [
+    "entry",
+    3,
+    0.27,
+    0.041
+   ],
+   [
+    "mastered",
+    2,
+    1.54,
+    null
+   ],
+   [
+    "open",
+    3,
+    1.54,
+    null
+   ],
+   [
+    "probe",
+    4,
+    1.54,
+    null
+   ],
+   [
+    "entry",
+    4,
+    1.55,
+    0.72
+   ],
+   [
+    "mastered",
+    3,
+    1.85,
+    null
+   ],
+   [
+    "open",
+    4,
+    1.85,
+    null
+   ],
+   [
+    "probe",
+    5,
+    1.85,
+    null
+   ],
+   [
+    "mastered",
+    4,
+    1.85,
+    null
+   ],
+   [
+    "open",
+    5,
+    1.85,
+    null
+   ],
+   [
+    "entry",
+    5,
+    1.86,
+    0.0
+   ]
+  ]
+ },
+ "B-s-s0-nf": {
+  "steps": 1301,
+  "minutes": 34.4,
+  "steps_per_min": 37.8,
+  "t_gen": 0.45,
+  "t_train": 0.995,
+  "rollouts_M": 3.281,
+  "top": 5,
+  "wgv": 0.025,
+  "mixed": 0.178,
+  "right": 0.142,
+  "wrong": 0.68,
+  "polish_of_mixed": 0.468,
+  "signal_free_steps": 0.011,
+  "mb_skipped": 0.0,
+  "stuck_max": 1,
+  "cov": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.995,
+   0.8,
+   0.94
+  ],
+  "zv_gshare": 0.166,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.06,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.006
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.06,
+    0.136
+   ],
+   [
+    "mastered",
+    0,
+    0.17,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.17,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.17,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.17,
+    0.245
+   ],
+   [
+    "mastered",
+    1,
+    0.23,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.23,
+    null
+   ],
+   [
+    "probe",
+    3,
+    0.67,
+    null
+   ],
+   [
+    "entry",
+    3,
+    0.68,
+    0.076
+   ],
+   [
+    "mastered",
+    2,
+    1.44,
+    null
+   ],
+   [
+    "open",
+    3,
+    1.44,
+    null
+   ],
+   [
+    "probe",
+    4,
+    1.44,
+    null
+   ],
+   [
+    "entry",
+    4,
+    1.45,
+    0.638
+   ],
+   [
+    "mastered",
+    3,
+    1.55,
+    null
+   ],
+   [
+    "open",
+    4,
+    1.55,
+    null
+   ],
+   [
+    "probe",
+    5,
+    1.55,
+    null
+   ],
+   [
+    "mastered",
+    4,
+    1.55,
+    null
+   ],
+   [
+    "open",
+    5,
+    1.55,
+    null
+   ],
+   [
+    "entry",
+    5,
+    1.56,
+    0.018
+   ],
+   [
+    "probe",
+    6,
+    3.17,
+    null
+   ],
+   [
+    "entry",
+    6,
+    3.18,
+    0.483
+   ]
+  ]
+ },
+ "B-s-s0-tok": {
+  "steps": 1173,
+  "minutes": 34.4,
+  "steps_per_min": 34.1,
+  "t_gen": 0.484,
+  "t_train": 1.134,
+  "rollouts_M": 2.812,
+  "top": 5,
+  "wgv": 0.0365,
+  "mixed": 0.266,
+  "right": 0.141,
+  "wrong": 0.593,
+  "polish_of_mixed": 0.493,
+  "signal_free_steps": 0.0,
+  "mb_skipped": 0.0,
+  "stuck_max": 3,
+  "cov": [
+   1.0,
+   1.0,
+   0.99,
+   0.99,
+   1.0,
+   0.85,
+   0.9433
+  ],
+  "zv_gshare": 0.165,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.08,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.007
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "mastered",
+    0,
+    0.05,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.06,
+    0.174
+   ],
+   [
+    "probe",
+    2,
+    0.16,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.16,
+    0.295
+   ],
+   [
+    "mastered",
+    1,
+    0.63,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.63,
+    null
+   ],
+   [
+    "probe",
+    3,
+    0.63,
+    null
+   ],
+   [
+    "entry",
+    3,
+    0.63,
+    0.057
+   ],
+   [
+    "mastered",
+    2,
+    0.9,
+    null
+   ],
+   [
+    "open",
+    3,
+    0.9,
+    null
+   ],
+   [
+    "probe",
+    4,
+    0.97,
+    null
+   ],
+   [
+    "entry",
+    4,
+    0.98,
+    0.582
+   ],
+   [
+    "mastered",
+    3,
+    2.13,
+    null
+   ],
+   [
+    "open",
+    4,
+    2.13,
+    null
+   ],
+   [
+    "probe",
+    5,
+    2.13,
+    null
+   ],
+   [
+    "mastered",
+    4,
+    2.13,
+    null
+   ],
+   [
+    "open",
+    5,
+    2.13,
+    null
+   ],
+   [
+    "entry",
+    5,
+    2.13,
+    0.02
+   ],
+   [
+    "probe",
+    6,
+    2.57,
+    null
+   ],
+   [
+    "entry",
+    6,
+    2.57,
+    0.508
+   ]
+  ]
+ },
+ "B-s-s0-toknf": {
+  "steps": 1253,
+  "minutes": 34.4,
+  "steps_per_min": 36.3,
+  "t_gen": 0.475,
+  "t_train": 1.051,
+  "rollouts_M": 3.041,
+  "top": 5,
+  "wgv": 0.0296,
+  "mixed": 0.213,
+  "right": 0.14,
+  "wrong": 0.647,
+  "polish_of_mixed": 0.517,
+  "signal_free_steps": 0.006,
+  "mb_skipped": 0.0,
+  "stuck_max": 2,
+  "cov": [
+   1.0,
+   1.0,
+   1.0,
+   0.99,
+   0.995,
+   0.9,
+   0.9633
+  ],
+  "zv_gshare": 0.134,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.09,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.005
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "mastered",
+    0,
+    0.05,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.06,
+    0.129
+   ],
+   [
+    "probe",
+    2,
+    0.18,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.19,
+    0.157
+   ],
+   [
+    "mastered",
+    1,
+    0.3,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.3,
+    null
+   ],
+   [
+    "probe",
+    3,
+    0.37,
+    null
+   ],
+   [
+    "entry",
+    3,
+    0.37,
+    0.07
+   ],
+   [
+    "mastered",
+    2,
+    1.2,
+    null
+   ],
+   [
+    "open",
+    3,
+    1.2,
+    null
+   ],
+   [
+    "probe",
+    4,
+    1.2,
+    null
+   ],
+   [
+    "entry",
+    4,
+    1.21,
+    0.672
+   ],
+   [
+    "mastered",
+    3,
+    1.41,
+    null
+   ],
+   [
+    "open",
+    4,
+    1.41,
+    null
+   ],
+   [
+    "probe",
+    5,
+    1.41,
+    null
+   ],
+   [
+    "entry",
+    5,
+    1.42,
+    0.001
+   ],
+   [
+    "mastered",
+    4,
+    1.53,
+    null
+   ],
+   [
+    "open",
+    5,
+    1.53,
+    null
+   ],
+   [
+    "probe",
+    6,
+    1.98,
+    null
+   ],
+   [
+    "entry",
+    6,
+    1.98,
+    0.721
+   ]
+  ]
+ },
+ "B-s-s0": {
+  "steps": 1714,
+  "minutes": 34.4,
+  "steps_per_min": 49.8,
+  "t_gen": 0.322,
+  "t_train": 0.765,
+  "rollouts_M": 4.133,
+  "top": 5,
+  "wgv": 0.0133,
+  "mixed": 0.099,
+  "right": 0.135,
+  "wrong": 0.766,
+  "polish_of_mixed": 0.458,
+  "signal_free_steps": 0.055,
+  "mb_skipped": 0.0,
+  "stuck_max": 2,
+  "cov": [
+   1.0,
+   1.0,
+   0.97,
+   0.97,
+   0.985,
+   0.55,
+   0.0
+  ],
+  "zv_gshare": 0.169,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.07,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.009
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.05,
+    0.152
+   ],
+   [
+    "mastered",
+    0,
+    0.12,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.12,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.12,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.13,
+    0.244
+   ],
+   [
+    "mastered",
+    1,
+    0.56,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.56,
+    null
+   ],
+   [
+    "probe",
+    3,
+    1.24,
+    null
+   ],
+   [
+    "entry",
+    3,
+    1.25,
+    0.048
+   ],
+   [
+    "mastered",
+    2,
+    1.59,
+    null
+   ],
+   [
+    "open",
+    3,
+    1.59,
+    null
+   ],
+   [
+    "probe",
+    4,
+    1.71,
+    null
+   ],
+   [
+    "entry",
+    4,
+    1.72,
+    0.483
+   ],
+   [
+    "mastered",
+    3,
+    2.53,
+    null
+   ],
+   [
+    "open",
+    4,
+    2.53,
+    null
+   ],
+   [
+    "probe",
+    5,
+    2.53,
+    null
+   ],
+   [
+    "mastered",
+    4,
+    2.53,
+    null
+   ],
+   [
+    "open",
+    5,
+    2.53,
+    null
+   ],
+   [
+    "entry",
+    5,
+    2.53,
+    0.03
+   ]
+  ]
+ },
+ "B-s-s1-af": {
+  "steps": 1212,
+  "minutes": 34.4,
+  "steps_per_min": 35.2,
+  "t_gen": 0.593,
+  "t_train": 0.95,
+  "rollouts_M": 2.918,
+  "top": 3,
+  "wgv": 0.0109,
+  "mixed": 0.082,
+  "right": 0.125,
+  "wrong": 0.794,
+  "polish_of_mixed": 0.462,
+  "signal_free_steps": 0.241,
+  "mb_skipped": 0.0,
+  "stuck_max": 24,
+  "cov": [
+   0.9,
+   0.9818,
+   0.98,
+   0.95,
+   0.97
+  ],
+  "zv_gshare": 0.177,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.07,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.008
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.06,
+    0.148
+   ],
+   [
+    "mastered",
+    0,
+    0.23,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.23,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.24,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.24,
+    0.215
+   ],
+   [
+    "mastered",
+    1,
+    0.45,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.45,
+    null
+   ],
+   [
+    "probe",
+    3,
+    2.14,
+    null
+   ],
+   [
+    "entry",
+    3,
+    2.14,
+    0.037
+   ],
+   [
+    "mastered",
+    2,
+    2.64,
+    null
+   ],
+   [
+    "open",
+    3,
+    2.64,
+    null
+   ],
+   [
+    "probe",
+    4,
+    2.64,
+    null
+   ],
+   [
+    "entry",
+    4,
+    2.65,
+    0.46
+   ]
+  ]
+ },
+ "B-s-s1-tok": {
+  "steps": 1202,
+  "minutes": 34.4,
+  "steps_per_min": 34.9,
+  "t_gen": 0.472,
+  "t_train": 1.119,
+  "rollouts_M": 2.902,
+  "top": 5,
+  "wgv": 0.0295,
+  "mixed": 0.218,
+  "right": 0.141,
+  "wrong": 0.641,
+  "polish_of_mixed": 0.512,
+  "signal_free_steps": 0.002,
+  "mb_skipped": 0.0,
+  "stuck_max": 2,
+  "cov": [
+   0.9,
+   1.0,
+   1.0,
+   0.99,
+   1.0,
+   0.98,
+   0.9733
+  ],
+  "zv_gshare": 0.136,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.1,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.009
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.05,
+    0.15
+   ],
+   [
+    "mastered",
+    0,
+    0.19,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.19,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.19,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.2,
+    0.253
+   ],
+   [
+    "mastered",
+    1,
+    0.31,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.31,
+    null
+   ],
+   [
+    "probe",
+    3,
+    0.4,
+    null
+   ],
+   [
+    "entry",
+    3,
+    0.4,
+    0.042
+   ],
+   [
+    "mastered",
+    2,
+    1.14,
+    null
+   ],
+   [
+    "open",
+    3,
+    1.14,
+    null
+   ],
+   [
+    "probe",
+    4,
+    1.15,
+    null
+   ],
+   [
+    "entry",
+    4,
+    1.16,
+    0.883
+   ],
+   [
+    "mastered",
+    3,
+    1.26,
+    null
+   ],
+   [
+    "open",
+    4,
+    1.26,
+    null
+   ],
+   [
+    "probe",
+    5,
+    1.26,
+    null
+   ],
+   [
+    "entry",
+    5,
+    1.27,
+    0.0
+   ],
+   [
+    "mastered",
+    4,
+    2.11,
+    null
+   ],
+   [
+    "open",
+    5,
+    2.11,
+    null
+   ],
+   [
+    "probe",
+    6,
+    2.11,
+    null
+   ],
+   [
+    "entry",
+    6,
+    2.12,
+    0.632
+   ]
+  ]
+ },
+ "B-s-s1": {
+  "steps": 1542,
+  "minutes": 34.4,
+  "steps_per_min": 44.7,
+  "t_gen": 0.386,
+  "t_train": 0.833,
+  "rollouts_M": 3.549,
+  "top": 5,
+  "wgv": 0.0146,
+  "mixed": 0.108,
+  "right": 0.139,
+  "wrong": 0.753,
+  "polish_of_mixed": 0.461,
+  "signal_free_steps": 0.054,
+  "mb_skipped": 0.0,
+  "stuck_max": 1,
+  "cov": [
+   1.0,
+   0.9818,
+   0.99,
+   1.0,
+   0.99,
+   0.66,
+   0.0
+  ],
+  "zv_gshare": 0.117,
+  "sigfree_stretches": 0,
+  "sigfree_entropy_drift": null,
+  "mem_gib": 1.07,
+  "events": [
+   [
+    "entry",
+    0,
+    0.0,
+    0.006
+   ],
+   [
+    "probe",
+    1,
+    0.05,
+    null
+   ],
+   [
+    "entry",
+    1,
+    0.05,
+    0.118
+   ],
+   [
+    "mastered",
+    0,
+    0.12,
+    null
+   ],
+   [
+    "open",
+    1,
+    0.12,
+    null
+   ],
+   [
+    "probe",
+    2,
+    0.12,
+    null
+   ],
+   [
+    "mastered",
+    1,
+    0.12,
+    null
+   ],
+   [
+    "open",
+    2,
+    0.12,
+    null
+   ],
+   [
+    "entry",
+    2,
+    0.12,
+    0.319
+   ],
+   [
+    "probe",
+    3,
+    1.02,
+    null
+   ],
+   [
+    "entry",
+    3,
+    1.03,
+    0.082
+   ],
+   [
+    "mastered",
+    2,
+    1.95,
+    null
+   ],
+   [
+    "open",
+    3,
+    1.95,
+    null
+   ],
+   [
+    "probe",
+    4,
+    1.95,
+    null
+   ],
+   [
+    "entry",
+    4,
+    1.95,
+    0.532
+   ],
+   [
+    "mastered",
+    3,
+    2.36,
+    null
+   ],
+   [
+    "open",
+    4,
+    2.36,
+    null
+   ],
+   [
+    "probe",
+    5,
+    2.36,
+    null
+   ],
+   [
+    "mastered",
+    4,
+    2.36,
+    null
+   ],
+   [
+    "open",
+    5,
+    2.36,
+    null
+   ],
+   [
+    "entry",
+    5,
+    2.36,
+    0.017
+   ]
+  ]
+ }
+}
