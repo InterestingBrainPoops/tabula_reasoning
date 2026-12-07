@@ -726,3 +726,7 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 ### 2026-12-07 04:27Z: Grotto cleanup of preflight weights
 - Job 2670361a: 42 .pt files deleted (8 final, 34 snapshots); all confirmed. Job fad2f673: none were left.
 - Both jobs now hold only env.json, grotto-metrics.json, plan.json, report.json and results.tar.gz (checked by re-listing, done by a subagent).
+
+### 2026-12-07 04:31Z: Launch rule set by the owner
+- Launch phase 2 if **both** per-token seeds of preflight 3 (`B-s-s0-tok`, `B-s-s1-tok`) keep at least 90% of what they learned (retention ≥ 0.90) and have no more than two stuck problems. Otherwise bring the numbers and do not launch.
+- This replaces the 0.95 retention and zero-stuck thresholds of `tools/gate1.py` for the launch decision. I will read retention as the mean over the last tenth of the run and stuck as the maximum over the last tenth, as the script does, and report the other two checks alongside.
