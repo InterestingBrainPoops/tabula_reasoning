@@ -657,3 +657,42 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 
 ### 2026-12-07 03:57Z: Local preflight of the current arm B started (background)
 - RTX 3050, 25 minutes, `B:s:0`, strict answers, whole-answer push, pool fix. Output: scratchpad `pfB2_work/`, `pfB2.log`. Preflight 2 on otachi (job 2670361a, started 03:50:44Z) runs the same arm without the pool fix, so the two can be compared per rollout.
+
+### 2026-12-07 04:10Z: Owner review: gate revised, waste metric, sampler weight, bridge test, level order
+- From the owner's message at about 04:00Z:
+  - Judge the gate on coverage gains, stuck problems and retention. B1 entry and mixed share / variance were badly designed: a 30-minute run cannot reach B1, and with the push all-wrong groups teach too, so mixed share no longer means "rollouts that teach".
+  - Add a **waste metric**: share of prompts spent on already-solved problems. The sampling weight p̂(1 − p̂) was built for the old world; it should favour unsolved problems, roughly (1 − p̂).
+  - **Test the bridge directly** with run 1's s and m weights and strict answers.
+  - Cautions: do not settle the entropy floor yet (one run each, odd direction, padding contaminated it); preflight 2 changes strict answers and the whole-answer push together, so also run strict + per-token (it does: `B-s-s0-tok`); the night may never reach the bridge, so consider putting B1–B6 and the two-digit levels ahead of multiplication (**the owner's call, not yet decided**).
+- Implemented in commit 1b67a56:
+  - `tools/gate1.py`: hard checks are levels 0–2 covered ≥ 0.95, solved problems still rising (last tenth against the middle third), no stuck problems in the last tenth, retention ≥ 0.95. Variance, mixed share, waste and B1 entry are printed as information.
+  - `grpo.py` logs `waste` (prompts whose problem had p̂ > 0.9 before the step) and `solved` (tracked problems once solved and still solved).
+  - `fr_weight='unsolved'`: frontier weight (1 − p̂) + eps; solved problems only through the 10% rehearsal share; unvisited problems of a probe-status level through the 15% probe share. Default in arms B, C, D. Variant `var` keeps p̂(1 − p̂).
+  - Level lists `bridge_add` and `v5_add`: one-digit + and −, then B1–B6, then the two two-digit ± levels, then multiplication. Variants `af` and `afc`. Not the arm default until the owner decides.
+- **Preflight 1 re-scored with the revised gate:** only `-sat` passes (levels 0–2 ≥ 0.97, solved count rising by 213 between the middle third and the end, 0 stuck at the end, retention 0.994). Every other run fails on coverage and stuck problems.
+
+### 2026-12-07 04:10Z: Bridge entry test on run-1 weights (`tools/bridge_entry.py`, `results/phase0/bridge_entry.json`)
+- Up to 512 problems per bridge level, 16 samples each at temperature 1, strict answers, budget 0, RTX 3050.
+
+| Level | s sampled pass | s all-wrong groups | m sampled pass | m padded answers |
+|---|---|---|---|---|
+| B1 copy 2-digit | 0.2% | 98.9% | 2.9% | 44.8% |
+| B2 2-digit identity | 38.8% | 61.1% | 2.8% | 66.3% |
+| B3 tens plus units | 43.2% | 56.8% | 4.0% | 67.0% |
+| B4 2d ± 1d no carry | 17.7% | 82.2% | 3.6% | 53.7% |
+| B5 2d ± 1d carry/borrow | 5.3% | 94.7% | 2.1% | 34.7% |
+| B6 2d ± 2d no carry | 7.5% | 92.0% | 3.0% | 56.4% |
+
+- Reading:
+  - s clears the 5% entry target on B2–B6 but not on B1 (0.2%). It cannot copy a bare two-digit number, though it handles x+0. Run 1 never showed it a bare two-digit prompt.
+  - m is at 2–4% everywhere under strict answers, because it pads 35–67% of its answers. With padding allowed it would be 4–14%.
+  - Both are deterministic: mixed groups are 0–1% for s and 2–14% for m, and sampled pass equals greedy accuracy. Entry here means a set of solved problems next to a set of all-wrong ones, which the old advantage could not use and the push can.
+  - Caveat: these weights spent 30,000 steps on level 7, so they are not "one-digit facts only" models. A fresh arm-B model reaching B1 has seen no two-digit number at all; its entry rate there is likely near zero and the push has to find two-token answers by search. Preflight 3's `af` runs test that case directly.
+
+### 2026-12-07 04:10Z: Preflight 3 queued on otachi (job 0a5a1070)
+- Bundle: commit 1b67a56, 46,504 bytes, sha256 e51b2793…, file id `f339cca2-ebc6-4f61-8991-9a05c6a47b70`.
+- Job `0a5a1070-2f3c-420d-aa17-9e4edba8b213`, behind 2670361a (running) and 79d59185 (timing). Timeout 4,200 s. Gotcha: the first submit failed with `invalid_input: Request does not match the action schema`; the title was over 120 characters.
+- Args: `--preflight --preflight-minutes 42 --runs B:s:0,B:s:1,B:s:0:tok,B:s:1:tok,B:s:0:nf,B:s:0:toknf,B:s:0:af,B:s:1:af --rollout-budget 60000000`. All strict answers, pool fix, unsolved-favouring weight.
+  - Whole-answer push, seeds 0 and 1; per-token push, seeds 0 and 1: two seeds each so seed noise is visible.
+  - Floor off with each push form (`nf`, `toknf`).
+  - `af` seeds 0 and 1: add-first order, so B1 is level 5 and a 40-minute run may reach it from scratch.
