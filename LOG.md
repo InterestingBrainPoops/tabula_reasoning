@@ -472,3 +472,7 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - slug `6c30e010-7928-4312-8fd3-9ae44bc88193`, version `1796578115-df04`, read `owner` (private)
   - https://claude.ai/artifact/EMsd7MEahzWG5jpQ9F7fmt
 - Render checks (headless Edge, secs.py) at 1280 light and 390 dark: no JS errors, no horizontal overflow. Screenshots in scratchpad `shots/final/`.
+
+### 2026-12-07 00:59Z: pushed repo to GitHub
+- Added `.gitignore` (excludes `__pycache__`, `bundle/`, `*.pt` checkpoints, `results/**/*.tar.gz`) and `.gitattributes` (`eol=lf`, keeps the SHA-256 checks valid on Windows).
+- Commit 5e53bcf on `main`, pushed to https://github.com/InterestingBrainPoops/tabula_reasoning (34 files plus 2 config files; checkpoints and results.tar.gz stay local only).
