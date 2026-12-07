@@ -750,3 +750,17 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 
 ### 2026-12-07 04:47Z: Timing job weights deleted from Grotto
 - Job 79d59185: 22 .pt files deleted (11 final, 11 snapshots), all confirmed by re-listing (subagent). Only env.json, grotto-metrics.json, plan.json, report.json and results.tar.gz remain.
+
+### 2026-12-07 05:08Z: Local run of the launch config: reaches the bridge from scratch, but forgets when levels open
+- RTX 3050 alone, 45 minutes, `B:s:0:tok` at commit 60238fa (per-token push, strict answers, add-first order, unsolved-favouring weight, stall rule). 3,726 steps, 7.63M rollouts, 90 steps a minute. Files: `results/phase1/local-pfB3/`; full output in scratchpad `pfB3_work/`.
+- **Progress (the good part):**
+  - Mastered, with the rollout count at mastery: L0 0.12M, L1 0.39M, L2 (a+b with carries) 1.21M, L3 (a−b) 1.42M, L4 1.55M, **L5 = B1 copy 2-digit 3.09M**, L6 = B2 3.19M, L7 = B3 5.13M, L8 = B4 5.66M. L9 = B5 reached 0.74 coverage; L10 = B6 was probed from 7.07M.
+  - B1's entry pass rate was 0.000 (2,000 rollouts) and B5's 0.002, yet both were learned. The push finds two-digit answers by search from nothing. This is the first run in the project to write correct two-digit answers to two-digit problems.
+  - Waste (prompts on solved problems) 11–12%; mixed share 31% from minute 5; within-group variance 0.043.
+- **Retention (the problem):** share of once-solved problems still solved.
+  - Mostly 0.95–1.00, but it dips when a level opens: 0.86–0.88 around 5.3–5.5M rollouts (B4 and B5 opening), recovering to 0.97 within about 150 steps; then 0.82 → 0.73 over the last 250 steps, after B6 (4,455 problems) entered at 7.07M. The run ended inside that dip.
+  - 21% of steps after step 300 had retention below 0.90; the minimum was 0.68. Mean over the last tenth 0.87. Stuck problems: 0 at the end, 6 at most in the window.
+  - The forgetting is real, not sampling noise: final exhaustive greedy accuracy is L0 0.70, L1 0.87, L2 0.83, L3 0.64, L4 0.74, B1 0.86, B2 0.91, B3 0.94, B4 0.92, where these levels had been at 0.96–1.00 coverage 300 steps earlier.
+- Reading: opening a level whose answers have a new shape sends pushes through decisions the old levels share (stop after one digit, or continue), and nothing holds the solved answers in place. In `neg_only` mode an all-right group has no gradient, so the 10% rehearsal share only measures; it does not protect. Forgotten problems do return to the main pool through (1 − p̂), which is why earlier dips recovered.
+- By the owner's launch rule (retention ≥ 0.90, at most two stuck) this run **fails**: 0.87 over the last tenth, 0.73 at the end. It is not one of the two preflight 3 runs the rule names, but it is the exact launch config and it ran further than they will, so I will not launch on preflight 3 alone. Numbers go to the owner.
+- Candidate fix, already in the brief as an option of change 1: `zv_mode='both'`, where all-right groups get advantage +(1 − b). The pull on a solved answer is near zero while it is certain and grows as it slips. Variants `both` and `both25` (rehearsal share 25%) added in commit 4-next; a local 45-minute run of `B:s:0:both` started at 05:12Z (scratchpad `pfB4_work/`), same seed and hardware as the run above.
