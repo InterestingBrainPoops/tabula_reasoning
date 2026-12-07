@@ -88,8 +88,11 @@ _ALL = dict(vec_prompt=True, canonical_answers=True)
 _FIX0 = dict(_ALL, skip_signal_free=True, sched='rollouts')
 # zv_sat='token': the whole-answer form failed five preflight runs (job 2670361a and a local run). A long,
 # diffuse answer has total probability near zero, so the push vanishes and the model stays there.
-_SIGNAL = dict(_FIX0, zv_mode='neg_only', zv_sat='token', sampler='variance', fr_weight='unsolved',
-               unlock='coverage', ans_ent_scope='level', fr_stall_open=5_000_000)
+# zv_mode='both' with a 25% rehearsal share ("both25", owner 2026-12-07): all-right groups get +(1-b), which
+# holds solved answers in place while new levels open. In preflight 4 it kept 97% and 94% greedy accuracy on
+# mastered levels (neg_only with 10% rehearsal: 94% and 89%) and mastered the most levels.
+_SIGNAL = dict(_FIX0, zv_mode='both', zv_sat='token', sampler='variance', fr_weight='unsolved',
+               fr_split=(0.60, 0.25, 0.15), unlock='coverage', ans_ent_scope='level', fr_stall_open=5_000_000)
 ARMS = {
     'A': dict(_ALL),                            # control: v5 algorithm and curriculum (plumbing fixes, strict answers)
     # owner, 2026-12-07: the new arms use the add-first order (bridge and two-digit + - before multiplication)
@@ -109,8 +112,9 @@ VARIANTS = {
     'ans': dict(zv_sat='answer'),                # ... on the whole answer
     # forgetting when a new level opens (local run of 2026-12-07 05:10Z): all-right groups get +(1-b) as well,
     # so solved problems are reinforced; the second also raises the rehearsal share to 25%
-    'both': dict(zv_mode='both'),
-    'both25': dict(zv_mode='both', fr_split=(0.60, 0.25, 0.15)),
+    'both': dict(zv_mode='both', fr_split=(0.75, 0.10, 0.15)),
+    'both25': dict(zv_mode='both', fr_split=(0.60, 0.25, 0.15)),   # now the arm default
+    'neg': dict(zv_mode='neg_only', fr_split=(0.75, 0.10, 0.15)),  # the launch candidate before preflight 4
     'nf': dict(ans_ent_scope='off'),             # entropy floor off
     'toknf': dict(zv_sat='token', ans_ent_scope='off'),
     'var': dict(fr_weight='variance'),           # frontier weight as first specified
