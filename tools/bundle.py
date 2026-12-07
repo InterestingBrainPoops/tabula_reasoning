@@ -5,7 +5,7 @@ import base64, glob, hashlib, io, json, os, sys, tarfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'src')
 OUT = os.path.join(ROOT, 'bundle')
-PART = 8000
+PART = int(os.environ.get('BUNDLE_PART', 8000))  # files_upload_text caps a part at 8 KB; files_create does not
 
 
 def main():
@@ -18,7 +18,8 @@ def main():
         commit, dirty = '', False
     with open(os.path.join(SRC, 'buildinfo.py'), 'wb') as f:
         f.write(f"COMMIT = '{commit}{'+dirty' if dirty else ''}'\n".encode())
-    files = sorted(glob.glob(os.path.join(SRC, '*.py')))
+    files = sorted(f for f in glob.glob(os.path.join(SRC, '*.py'))
+                   if not os.path.basename(f).startswith(('bench', 'fast')))  # benchmarks stay out of job bundles
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode='w:gz', compresslevel=9) as tf:
         for f in files:

@@ -102,3 +102,13 @@ python3 -c "import base64,glob,io,os,sys,tarfile,tempfile,runpy;i=os.environ.get
   - Site published: https://claude.ai/artifact/EMsd7MEahzWG5jpQ9F7fmt (slug 6c30e010-…, version 1796578115-df04, private).
   - Grotto .pt files deleted; otachi allocation returned.
   - Local copies are in `results/main/`.
+
+## Next run (brief of 2026-12-06): implementation state
+- Branch `next-run-signal-fix`. Brief: `Arithmetic from scratch next-run handoff brief.md`. Details in LOG.md from 2026-12-07 02:40Z.
+- Code done: changes 0–6 behind flags (`src/configs.py` ARMS A/B/C/D/F0), tracker and sampler (`src/frontier.py`), bridge levels (`src/arith.py`), metrics and hourly level / exhaustive evals (`src/grpo.py`), arm and seed plumbing (`src/run_sweep.py`).
+- Tools: `tools/gate1.py` (Gate 1), `tools/runstats.py` (post-hoc summary), `tools/offset_eval.py`, `src/sup_control.py`.
+- Run a run locally: `ARITH_WORK=<dir> GROTTO_OUTPUT_DIR=<dir> python src/run_sweep.py --preflight --preflight-minutes 14 --runs B:s:0 --rollout-budget 60000000`.
+- Bundle for a job: `BUNDLE_PART=200000 python tools/bundle.py` gives one part (benchmarks excluded) and writes the commit into `src/buildinfo.py`.
+- Hardware seen 2026-12-07 02:50Z, all free and available: otachi and knifehead (GB10, jobs up to 86,400 s via grotto-hub-vllm/run) and the RTX 5090 (jobs capped at 7,200 s, 64 MiB output). A 9-hour arm cannot run on the 5090 in one job, so phase 2 is planned on the two Sparks.
+- Phase 0 so far: digit-offset eval done (`results/phase0/offset_eval.json`): accuracy of the a230c6d5 s and m weights is identical at every offset 0–23 on levels 0–6.
+- Not done yet: Gate 1 pass, supervised control, change-0 check (arm F0), Spark timing, overnight launch, results page update.
