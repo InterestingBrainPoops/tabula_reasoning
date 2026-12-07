@@ -565,3 +565,16 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 
 ### 2026-12-07 03:10Z: Docs refreshed
 - `CLAUDE.md` rewritten for the current project state (two runs, working rules, repo map, Grotto facts for all three machines). `STATUS.md` rewritten as a short handoff; its old timeline is in this log and in git (`git show c277d1a:STATUS.md`). This log gained the index at the top and new gotchas.
+
+### 2026-12-07 03:15Z: Preflight variants launched on otachi (job fad2f673)
+- The RTX 5090 turned busy between 02:50Z and 03:13Z (`owner_acquire` → `owner_device_busy`; `machines_list` shows status busy). Not ours. The preflight went to otachi instead, which also gives Spark timing with six runs sharing the GPU.
+- Allocation: otachi `c5732654-341a-44e5-90e4-f7c15a8d8553`, 14 h, requestKey `arith-run2-otachi-20261207`.
+- Code: commit fca44b9 (`VARIANTS`, `zv_sat`, torch install on start, `--export-mib`). Bundle: one part, 44,428 bytes, sha256 c06fa678…, file id `ed8eb237-acaf-43b6-82f3-d2df49e8ac87`.
+- Job `fad2f673-0506-4980-b176-94e139b6ed68`, timeout 3,600 s. Args: `--preflight --preflight-minutes 32 --runs B:s:0,B:s:0:w4,B:s:0:w16,B:s:0:sat,B:s:0:satnf,F0:s:0 --rollout-budget 60000000`.
+  - `B-s-s0`: arm B as specified (zv_weight 0.25), the config that failed locally.
+  - `-w4`, `-w16`: zv_weight 4 and 16.
+  - `-sat`: `zv_sat` on (−b·log(1−p) on all-wrong groups), zv_weight 0.25.
+  - `-satnf`: `zv_sat` on and the answer-entropy floor off.
+  - `F0-s-s0`: v5 plus change 0 only (phase 0 step 1).
+- Smoke test of `sat` and `w16` locally before launch: both ran to the final eval (scratchpad `smk7/`).
+- Supervised control so far (local, 24 offsets): min accuracy over the 15 levels 0.998 at step 1,200 (220 s).
