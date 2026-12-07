@@ -173,8 +173,11 @@ def main():
     print('PLAN', json.dumps(plan), flush=True)
     with open(os.path.join(work, 'plan.json'), 'w') as f:
         json.dump(plan, f, indent=1)
-    envv = dict(os.environ, PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True', PYTHONUNBUFFERED='1')
-    procs = {}
+    # Two threads per run: with 13 runs and the default (one OpenMP thread per core, 20 cores) two runs died at
+    # start with "libgomp: Thread creation failed: Resource temporarily unavailable" (job 79d59185).
+    envv = dict(os.environ, PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True', PYTHONUNBUFFERED='1',
+                OMP_NUM_THREADS='2', MKL_NUM_THREADS='2', OPENBLAS_NUM_THREADS='2')
+    procs, cmds, born, retried = {}, {}, {}, set()
     for r in runs:
         size, arm, seed, var = specs[r]
         cmd = [sys.executable, os.path.join(HERE, 'grpo.py'), '--run', size, '--out', work,
@@ -195,7 +198,9 @@ def main():
                 cmd += ['--resume', ck]
         lf = open(os.path.join(work, f'log-{r}.txt'), 'a', buffering=1)
         procs[r] = (subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, env=envv, cwd=HERE), lf)
+        cmds[r], born[r] = cmd, time.time()
         print(f'spawned {r}: {" ".join(cmd)}', flush=True)
+        time.sleep(1.0)
     last_print = 0
     last_pack = time.time()
     pack_every = 120 if a.preflight else 1800
@@ -208,6 +213,11 @@ def main():
             util.append(float(u[0]))
         except Exception:
             pass
+        for r, (p, lf) in list(procs.items()):  # a run that dies at start-up is started once more
+            if p.poll() not in (None, 0) and time.time() - born[r] < 300 and r not in retried:
+                retried.add(r)
+                print(f'RESPAWN {r}: exit code {p.poll()} after {time.time() - born[r]:.0f}s', flush=True)
+                procs[r] = (subprocess.Popen(cmds[r], stdout=lf, stderr=subprocess.STDOUT, env=envv, cwd=HERE), lf)
         alive = [r for r, (p, _) in procs.items() if p.poll() is None]
         st = {r: read_status(work, r) for r in runs}
         t = time.time()
@@ -288,7 +298,8 @@ def main():
         print('RESUME_CHECK', json.dumps(resume_check), flush=True)
 
     # report
-    rep = dict(plan=plan, env=env, exit_codes=rc, killed=killed, resume_check=resume_check, runs={},
+    rep = dict(plan=plan, env=env, exit_codes=rc, killed=killed, respawned=sorted(retried),
+               resume_check=resume_check, runs={},
                gpu_util=dict(n=len(util), mean=sum(util) / len(util), max=max(util)) if util else None)
     for r in runs:
         d = dict(status=read_status(work, r))
