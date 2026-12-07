@@ -849,3 +849,17 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 - `owner_renew` on `c5732654-341a-44e5-90e4-f7c15a8d8553` with hours = 36, at the owner's request. `hours` counts from the time of the call, not from the start of the allocation: `ends_at` moved from 1796663705 (2026-12-07 17:15Z) to 1796756514 (2026-12-08 19:02Z).
 - Job 8b3e6f62: its 6 final weights deleted from Grotto (all confirmed).
 - Launch decision still open: I asked the owner to choose between `both25`, the current config and holding; they wanted to clarify first.
+
+### 2026-12-07 07:09Z: Phase 2 launched on otachi: jobs f3404393 (A + B) and 4414424d (C + D)
+- Owner's decision (about 07:00Z): launch `both25`.
+- Code: commit 789bc3e. Arms B, C, D: `zv_mode='both'`, `zv_sat='token'`, `fr_split=(0.60, 0.25, 0.15)`, `fr_weight='unsolved'`, coverage unlocks, per-level entropy floor, stall-open at 5M rollouts, strict answers, add-first level order (`bridge_add` for B and D, `v5_add` for C). Arm A: v5 algorithm and level list, strict answers, 5e-4, no scratchpad. Smoke test of all four arms at this commit: scratchpad `smk12/`.
+- Bundle: 48,056 bytes, sha256 89fc6bbf…, file id `354030e8-0add-4b15-a7f3-1427670bda23`.
+- **Job 1** `f3404393-0e27-4181-8161-f3e3d513af41`: `--deadline 2026-12-08T03:30:00Z --runs A:s:0,A:m:0,B:s:0,B:s:1,B:s:2,B:m:0,B:m:1,B:m:2 --rollout-budget 60000000 --export-mib 60`, timeout 75,600 s.
+- **Job 2** `4414424d-e606-4e2a-8782-0817fc68cb61`, queued behind job 1: `--deadline 2026-12-08T18:00:00Z --runs C:s:0,C:s:1,C:m:0,C:m:1,D:nt:0 --rollout-budget 60000000 --export-mib 60`, timeout 86,400 s.
+- Allocation `c5732654` runs to 2026-12-08 19:02Z.
+- Expected length: at about 0.07–0.10M rollouts a minute per run, job 1 needs roughly 10–15 hours and job 2 roughly 8–12; nt is the slow one and may stop on the deadline instead of the budget.
+- Caveats to carry into the analysis:
+  - **Arm A's schedules follow the clock** (as the brief specifies) with a horizon of about 20 hours, but A stops on the 60M budget after about 7 hours. Its learning rate will never decay and its entropy target will stay above about 0.19. Arm B's schedules follow rollouts and complete.
+  - `both25` was chosen on two seeds at about 4M rollouts, where seed-to-seed spread was large. Old levels may still wobble.
+  - Checkpoints are not exported, so a crash loses weights (metrics and evals survive in the 30-minute `results.tar.gz`).
+- Not polling. One start check, then post-hoc analysis.
