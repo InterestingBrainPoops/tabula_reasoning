@@ -35,7 +35,12 @@ def atomic_json(path, obj):
     tmp = os.path.join(os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
     with open(tmp, 'w') as f:
         json.dump(obj, f)
-    os.replace(tmp, path)
+    for k in range(20):  # on Windows the replace fails while run_sweep has the file open
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(0.05)
 
 
 def atomic_save(obj, path):
