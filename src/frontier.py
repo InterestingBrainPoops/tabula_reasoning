@@ -70,6 +70,7 @@ class Frontier:
         self.entry = [None] * self.n      # sampled pass rate over the first fr_entry_n rollouts
         self.best_cov = [0.0] * self.n
         self.gain_at = [0] * self.n       # global rollout count at the last coverage gain
+        self.cov_at = [0] * self.n        # the same, but never reset by the stall alarm (stall-open rule)
         self.confirm_at = [-10 ** 9] * self.n
 
     def _new(self, li, nom):
@@ -240,11 +241,18 @@ class Frontier:
             cov = self.coverage(li)
             if cov > self.best_cov[li] + 1e-9:
                 self.best_cov[li] = cov
-                self.gain_at[li] = rollouts
+                self.gain_at[li] = self.cov_at[li] = rollouts
             elif rollouts - self.gain_at[li] > c['fr_stall_rollouts']:
                 self.gain_at[li] = rollouts
                 ev.append(dict(kind='stall', level=li, name=self.levels[li]['name'], coverage=cov))
             nxt = li + 1 if li + 1 < self.n else None
+            if c['fr_stall_open'] and nxt is not None and self.status[nxt] != OPEN                     and rollouts - self.cov_at[li] > c['fr_stall_open']:
+                # owner, 2026-12-07: one hard rung must not cost an unattended night. The stalled level stays
+                # open and is still trained; the next one opens alongside it.
+                self.status[nxt] = OPEN
+                self.gain_at[nxt] = self.cov_at[nxt] = rollouts
+                ev.append(dict(kind='stall-open', level=nxt, unlocked=nxt, name=self.levels[nxt]['name'],
+                               stalled=li, coverage=cov, forced=True))
             if nxt is not None and self.status[nxt] == LOCKED and cov >= c['fr_probe_cov']:
                 self.status[nxt] = PROBE
                 ev.append(dict(kind='probe', level=nxt, name=self.levels[nxt]['name'], coverage=cov))
@@ -265,7 +273,7 @@ class Frontier:
                                rollouts_level=self.roll[li], **extra))
                 if nxt is not None:
                     self.status[nxt] = OPEN
-                    self.gain_at[nxt] = rollouts
+                    self.gain_at[nxt] = self.cov_at[nxt] = rollouts
                     ev.append(dict(kind='open', level=nxt, unlocked=nxt, name=self.levels[nxt]['name'],
                                    forced=False))
         return ev
@@ -274,13 +282,15 @@ class Frontier:
     def state(self):
         return dict(ph=self.ph, nom=self.nom, visits=self.visits, streak=self.streak, last_top=self.last_top,
                     late=self.late, once=sorted(self.once), status=self.status, mastered=self.mastered, roll=self.roll, hit=self.hit,
-                    rate=self.rate, entry=self.entry, best_cov=self.best_cov, gain_at=self.gain_at)
+                    rate=self.rate, entry=self.entry, best_cov=self.best_cov, gain_at=self.gain_at,
+                    cov_at=self.cov_at)
 
     def load(self, s):
         for li, k in s['late']:  # strata found after init, recreated in their original order
             if tuple(k) not in self.index[li]:
                 self._late(li, tuple(k) if not isinstance(k, tuple) else k)
         self.once = set(s.get('once', []))
+        self.cov_at = list(s.get('cov_at', s['gain_at']))
         if len(s['ph']) != len(self.ph):
             raise ValueError('frontier state does not match the level list')
         for k in ('ph', 'nom', 'visits', 'streak', 'last_top', 'status', 'mastered', 'roll', 'hit', 'rate',

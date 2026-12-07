@@ -75,6 +75,8 @@ COMMON = dict(
     fr_confirm_every=50,     # steps between exhaustive greedy confirmations of one level
     fr_bucket_min_rollouts=20_000,
     fr_stall_rollouts=2_000_000,  # no coverage gain for this long logs a stall alarm (never advances)
+    fr_stall_open=0,         # rollouts without a coverage gain after which the next level opens alongside the
+                             # stalled one, logged as stall-open (0 = never, as in the brief)
     gshare_every=25,         # steps between measurements of the zero-variance term's gradient-norm share
     level_eval_every=3600,   # seconds between the 512-per-level and exhaustive greedy evaluations
     level_eval_n=512,
@@ -85,12 +87,13 @@ LR_ALL = 5.0e-4
 _ALL = dict(vec_prompt=True, canonical_answers=True)
 _FIX0 = dict(_ALL, skip_signal_free=True, sched='rollouts')
 _SIGNAL = dict(_FIX0, zv_mode='neg_only', zv_sat='answer', sampler='variance', fr_weight='unsolved',
-               unlock='coverage', ans_ent_scope='level')
+               unlock='coverage', ans_ent_scope='level', fr_stall_open=5_000_000)
 ARMS = {
     'A': dict(_ALL),                            # control: v5 algorithm and curriculum (plumbing fixes, strict answers)
-    'B': dict(_SIGNAL, levels='bridge'),        # signal fix: changes 0-5
-    'C': dict(_SIGNAL, levels='v5'),            # changes 0-2, 4, 5 with the v5 level list
-    'D': dict(_SIGNAL, levels='bridge'),        # size reference (run with nt)
+    # owner, 2026-12-07: the new arms use the add-first order (bridge and two-digit + - before multiplication)
+    'B': dict(_SIGNAL, levels='bridge_add'),    # signal fix: changes 0-5
+    'C': dict(_SIGNAL, levels='v5_add'),        # changes 0-2, 4, 5 without the bridge levels
+    'D': dict(_SIGNAL, levels='bridge_add'),    # size reference (run with nt)
     'F0': dict(_FIX0),                          # phase 0: v5 plus change 0 only
 }
 
@@ -104,8 +107,9 @@ VARIANTS = {
     'nf': dict(ans_ent_scope='off'),             # entropy floor off
     'toknf': dict(zv_sat='token', ans_ent_scope='off'),
     'var': dict(fr_weight='variance'),           # frontier weight as first specified
-    'af': dict(levels='bridge_add'),             # bridge and two-digit + - ahead of multiplication
+    'af': dict(levels='bridge_add', fr_stall_open=0),   # preflight 3's name for what is now arm B's default
     'afc': dict(levels='v5_add'),
+    'mf': dict(levels='bridge'),                 # multiplication-first order (the brief's original)
     'z1': dict(zv_weight=1.0),
     # job fad2f673 only (padded answers still counted there):
     'sat': dict(zv_sat='token', canonical_answers=False),

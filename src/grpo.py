@@ -192,6 +192,8 @@ def main():
                    probe_every=20, transcript_every=20, ckpt_every=15, snap_every=25, unlock_min=16,
                    fr_bucket_init=300, fr_entry_n=64, fr_bucket_min_rollouts=64, level_eval_every=20,
                    level_eval_n=4, gshare_every=3, fr_confirm_every=5)
+        if cfg['fr_stall_open']:
+            cfg['fr_stall_open'] = 300
     torch.backends.cuda.matmul.allow_tf32 = True
     # v5 runs keep their seed rule; arm runs fold arm, size and seed in
     seed = a.seed + sum(map(ord, R)) * 7919 if arm is None else a.seed * 1000003 + sum(map(ord, R)) * 7919
@@ -390,7 +392,7 @@ def main():
     def log_event(ev):
         ev = dict(step=step, t=now() - rl_start, rollouts=rollouts, **ev)
         clog.w(ev)
-        if ev.get('kind') in ('open', 'mastered', 'probe', 'stall') or ev.get('warn'):
+        if ev.get('kind') in ('open', 'mastered', 'probe', 'stall', 'stall-open') or ev.get('warn'):
             print(f'[{R}] step {step} {ev.get("kind")} L{ev.get("level")} {ev.get("name")} '
                   + ' '.join(f'{k}={ev[k]:.3f}' for k in ('coverage', 'greedy', 'pass_rate') if k in ev), flush=True)
 
