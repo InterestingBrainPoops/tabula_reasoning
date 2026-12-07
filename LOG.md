@@ -878,3 +878,13 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - B-s 0.38M, 0.42M, 0.38M (about 0.076M a minute); B-m 0.29M, 0.30M, 0.26M (about 0.06M a minute).
 - At these rates the B-s runs reach 60M in about 13 hours and the B-m runs in about 17, sooner once arm A finishes and frees GPU time. The deadline (03:30Z on 8 December) leaves about 20 hours.
 - STATUS.md rewritten for the handoff. No further polling; analysis after the jobs end.
+
+### 2026-12-07 07:37Z: Lease renewal test on the RTX 5090: renewing does not disturb a running job
+- The owner asked whether the lease can be renewed without stopping the run, and suggested a short test on the 5090.
+- Allocation `2a68be2c-16c4-4b49-a7d7-035090d86762` on the 5090, 1 hour. `hours` is an integer of at least 1, so a lease of a few minutes that would truly expire mid-job is not possible.
+- First try: GPU job `e656f126` (`grotto-shared-cuda` / `run-gpu`) sat queued with `waiting_reason: gpu-busy` (the machine's GPU was in use outside Grotto). Stopped it (my own test job) and used the CPU container instead.
+- Test job `c9e5d743-a970-4b3b-ae78-5615ccc96b4a` (`grotto-shared-container` / `run`, profile hash 1017e8dc…; supervision configured first): a one-line Python loop printing a tick with the time every 5 seconds, 60 ticks.
+  - Started 1796628709. `owner_renew` with hours = 2 at about 1796628737, between ticks 5 and 6: `ends_at` went from 1796632240 to 1796635937, same rental id and lease_version.
+  - The job kept the same id and boot id and completed with exit 0 after 305 s. Ticks 0–59 are exactly 5 s apart from 1796628710 to 1796629005, with no gap at the renewal, then `finished`.
+- Conclusion: renewing an owner allocation while a job runs extends the end time and leaves the job untouched. Not tested: a lease that would otherwise have ended during the job.
+- 5090 allocation returned (`rentals_return`, state cleaning). The otachi allocation and its two jobs were not touched.
