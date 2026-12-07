@@ -476,3 +476,32 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 ### 2026-12-07 00:59Z: pushed repo to GitHub
 - Added `.gitignore` (excludes `__pycache__`, `bundle/`, `*.pt` checkpoints, `results/**/*.tar.gz`) and `.gitattributes` (`eol=lf`, keeps the SHA-256 checks valid on Windows).
 - Commit 5e53bcf on `main`, pushed to https://github.com/InterestingBrainPoops/tabula_reasoning (34 files plus 2 config files; checkpoints and results.tar.gz stay local only).
+
+### 2026-12-07 02:52Z: Next-run brief reviewed against the data; my earlier reading corrected
+- Brief: `Arithmetic from scratch next-run handoff brief.md` (owner, 2026-12-06). Checked its main claims before building on them. All hold:
+  - **Signal starvation** (findings 1, 13). From metrics-R.jsonl: median `frac_keep` xs 0.0%, s 0.78%, m 0.78%, nt 0.0%; steps with zero mixed groups xs 70%, s 39%, m 43%, nt 61%, l 35%, lk 15%; second-half mixed groups per step 0.30 / 0.84 / 0.71 / 0.53 of 128. (The brief gives xs and nt medians as 0.27% and 0.39%; mine are 0 because over half their steps had none. Same conclusion.)
+  - **Level 7 is the one-digit share** (finding 8). Final weights, 2,000 level-7 problems, greedy (scratchpad script `l7diag.py`): both operands one-digit: s 99.3%, m 95.9%, nt 72.5%. Any two-digit operand: s 8.2%, m 5.5%, nt 0.3%. Wrong answers with too few digits: 50% / 65% / 85%, e.g. 25+2 → 7, 97−6 → 3, 20+50 → 25.
+  - **Code** (findings 13, 15, 16, 17): `opt.step()` ran whenever any rollout was trained, including entropy-only ones; the level average moves by up to 0.5 per step; sampling weights are per level; `dig_off` is drawn per rollout.
+- **Superseded, mine:**
+  - The 11:54Z "two-digit carries must happen in one forward pass" hypothesis is wrong. The models never learned to emit a second answer digit; carries were never reached. Answers are least-significant digit first, so a carry needs no extra depth.
+  - My statement after the run that "most groups at level 7 were mixed, so there was a learning signal" is wrong. Mean reward of 0.6 came from all-right groups on old levels plus all-wrong groups on the top level.
+  - So the value-head recommendation is deferred: credit assignment was not the bottleneck; the share of rollouts with any gradient was.
+- Points where I made a choice the brief leaves open (all flagged in code comments):
+  - Arm A ("v5 as run") follows the brief's later rules: one learning rate (5e-4) and no scratchpad, so it differs from a230c6d5's s and m (7e-4 / 5e-4, 256-token scratchpad).
+  - Fast decoder: **not used in any arm**. It needs a fixed prompt width and was never run on the GB10. Every arm uses `model.generate` with the vectorised prompt build.
+  - Frontier pools are disjoint: frontier = items with 0.05 ≤ p̂ ≤ 0.9. With the brief's formula alone, eps = 0.02 over hundreds of solved problems would outweigh a few dozen frontier problems.
+  - p̂ is a running mean over an item's first three visits, then the alpha = 0.3 average (an unvisited item still sits at 0.5).
+  - "Enters the probe share" is implemented as a level status: at 80% coverage the next level is sampled only through the 15% probe share; it becomes fully eligible when the current level is mastered.
+  - A stratum of a bucketed level counts as (5,000 × its generator frequency) problems, so bucketed levels are not swamped by per-problem ones.
+
+### 2026-12-07 02:52Z: Implementation of the brief, part 1 (branch `next-run-signal-fix`)
+- Commits: 2127e4d brief, 78f6b52 arith, 052f145 frontier, 6b08100 grpo/configs/run_sweep/model/bundle, 2cc21d6 tools.
+- `src/arith.py`: `LEVELS_BRIDGE` (27 levels: v5 L0–L6, B1–B6, then v5 L7+ with `full=True`), `enumerate_level`, `bucket_key`. Problem counts: B1 90, B2 270, B3 162, B4 1,215, B5 1,125, B6 4,455. v5 L0–L6 are tracked per problem (10 / 55 / 100 / 100 / 200 / 100 / 300); v5 L7 and up are bucketed.
+- `src/frontier.py`: tracker, frontier sampler, coverage unlock, stuck streaks, entry test, stall alarm. Runs passively in every arm for the metrics.
+- `src/configs.py`: all new flags default to v5 behaviour. `ARMS` = A, B, C, D, F0 (v5 + change 0 only). `run_cfg(size, arm)`, `run_tag` → `B-s-s0`.
+- `src/grpo.py`: changes 0–6, new per-step metrics (`wgv`, `g_mixed`, `g_right`, `g_wrong`, `g_disc`, `g_polish`, `lvlg`, `stuck`, `cov`, `mb_skip`, `zv_gshare`, `rollouts`, `tokens`, `pool`), `leveleval-R.jsonl` and `exhaustive-R.jsonl.gz` hourly and at the end.
+- `src/run_sweep.py`: `--runs ARM:SIZE:SEED,...`, `--rollout-budget`, `--set JSON`, GPU utilisation sampling, commit in plan.json.
+- `src/sup_control.py`, `tools/offset_eval.py`, `tools/gate1.py`.
+- Smoke test (ARITH_SMOKE, RTX 3050, 40 s each): plain v5 s, B-s-s1, A-s-s0, C-s-s0 all ran through final eval and wrote every file. Scratchpad `smk6/`.
+- Risk noted: arm F0 (v5 + skip signal-free updates, no zero-variance term) can deadlock if every group becomes all-right or all-wrong, since nothing then updates the model. That is the v4 collapse; in v5 the entropy-only updates broke it. Arms B–D have the zero-variance term.
+- Running now (background, RTX 3050): `tools/offset_eval.py` on the a230c6d5 s and m weights, then a 14-minute preflight of B:s:0 with `--rollout-budget 60000000`, then `tools/gate1.py`. Outputs: `results/phase0/offset_eval.{json,log}`, scratchpad `pfB_work/`, `pfB.log`.
