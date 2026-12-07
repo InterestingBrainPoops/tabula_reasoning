@@ -630,3 +630,30 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - Caveat for reading it: 7.5 minutes of RL covers only the first levels, where prompts are short. Preflight 2 (seven runs, 30 minutes) gives later-stage step times to compare.
 - Open: one job with all 13, or two jobs back to back (B and A first, then C and D). To be settled from the timing numbers.
 - Job fad2f673 at 03:43Z: still running, 81%; top levels B 1, w4 2, w16 2, sat 3, satnf 2, F0 3. Not read further.
+
+### 2026-12-07 03:57Z: Preflight 1 results (job fad2f673, otachi, six runs, padded answers still counted)
+- Job exit 0. `results/phase1/job-fad2f673/results.tar.gz` (sha256 3a64f6c6…, verified) and `runstats.json`. Unpacked in scratchpad `pf1_x/`. All 42 .pt outputs deleted from Grotto (36 confirmed in this session's calls; re-check the list when cleaning the next job).
+- `tools/gate1.py`, from minute 5 (about 27 minutes, 5–6.5M rollouts per run):
+
+| Run | Variance | Mixed | Coverage L0, L1, L2, … | Stuck (max) | Retention | Top level |
+|---|---|---|---|---|---|---|
+| B-s-s0 (as first specified) | 0.0024 | 2.2% | 1.00, 0.84, 0.46 | 61 | 1.00 | 1 |
+| -w4 | 0.0036 | 2.9% | 1.00, 1.00, 0.62, 0.00 | 41 | 0.99 | 2 |
+| -w16 | 0.0507 | 32.6% | 1.00, 0.95, 0.73, 0.01 | 27 | 0.91 | 2 |
+| -sat (per-token push) | 0.0212 | 15.6% | 1.00, 1.00, 0.97, 0.89, 0.93 | 1 | 0.99 | 3 |
+| -satnf (push, floor off) | 0.0097 | 7.0% | 1.00, 1.00, 0.82, 0.80 | 2 | 0.50 | 2 |
+| F0-s-s0 (v5 + change 0) | 0.0000 | 0.04% | 1.00, 0.96, 0.53, 0.19, 0.00 | 130 | 1.00 | 3 |
+
+- Reading:
+  - **The saturation-aware push is the only variant that keeps solving problems.** It mastered L0, L1 and L2 (at 0.07M, 0.58M and 3.99M rollouts) with at most 1 stuck problem. Final exhaustive greedy accuracy: L0 1.00, L1 1.00, L2 0.97, L3 0.89, L4 0.93, L6 0.63, a×b 0.02.
+  - Raising the weight on the old form does not do the same job: w16 reaches the variance and mixed targets through noise (27 stuck, retention 0.91, L1 back down to 0.95). The owner's reading was right.
+  - With the entropy floor off, retention fell to 0.50, so the floor is doing something useful next to the push.
+  - **F0 confirms the deadlock:** with change 0 alone, 95.8% of minibatches were skipped, 130 problems were stuck and the mixed share was 0.04%. Its "level 3" is the noisy v5 unlock rule. Change 0 is only safe next to a working change 1. Phase 0 step 1 is answered: with no updates in signal-free stretches, entropy drift across them is −0.0014 (67 stretches).
+  - No variant passes Gate 1 as written. sat misses the variance and mixed targets (0.021, 15.6%) and never reached B1 (level 7) in 5.4M rollouts.
+- **Sampler fault found (fixed in d-next commit):** from 4.3M rollouts on, sat's coverage stopped moving. `pool` was [0, 51, 77]: the frontier was empty and the 77 probe prompts were spread over every problem of the probe-status level L4 (200 problems, 92% already solved) plus about 14 unsolved problems of L2 and L3. Those 14 got about 5 prompts a step. Now a probe-status level's problems leave the probe pool once visited and are pooled by p̂ like any other.
+- **Gate 1 thresholds and the unlock rule pull against each other.** Between 80% coverage (next level probed) and 95% (next level opens), few problems are uncertain, so the mixed share is low by construction. And B1 is level 7: at about 0.2M rollouts a minute per run with six sharing, a 30-minute preflight cannot reach it. Gate 1 was written for one run alone on a 5090. Flagged to the owner.
+- Timing with six runs sharing otachi: GPU utilisation mean 94%, max 96% (119 samples), so the GPU is the limit. Per run: 83–107 steps a minute, generation 0.17–0.30 s, update 0.31–0.35 s. All six together make about 1.25M rollouts a minute at size s.
+- Also changed: preflights now export final weights only (snapshots stay in the job's work dir).
+
+### 2026-12-07 03:57Z: Local preflight of the current arm B started (background)
+- RTX 3050, 25 minutes, `B:s:0`, strict answers, whole-answer push, pool fix. Output: scratchpad `pfB2_work/`, `pfB2.log`. Preflight 2 on otachi (job 2670361a, started 03:50:44Z) runs the same arm without the pool fix, so the two can be compared per rollout.
