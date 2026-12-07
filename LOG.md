@@ -747,3 +747,6 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - Rollout budget 60,000,000 per run, the horizon every preflight used for its schedules. At about 1.0–1.2M rollouts a minute for the machine, job 1 needs roughly 7–9 hours and job 2 roughly 6–9 hours (nt is the slow one).
   - `--export-mib 60` so only final weights are exported.
 - Launch bundle is now commit dda0ed3: 47,548 bytes, sha256 ae271d7a…, file id `da61843d-f514-4cfa-8813-b41ebd984bf1` (replaces a526b617).
+
+### 2026-12-07 04:47Z: Timing job weights deleted from Grotto
+- Job 79d59185: 22 .pt files deleted (11 final, 11 snapshots), all confirmed by re-listing (subagent). Only env.json, grotto-metrics.json, plan.json, report.json and results.tar.gz remain.
