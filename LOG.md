@@ -867,3 +867,7 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
 ### 2026-12-07 07:12Z: Branch pushed to GitHub
 - `git push -u origin next-run-signal-fix`: 39 commits ahead of `main`, tip 0-next (the launch log entry). Checked first that no tracked file holds a transfer token or a personal address.
 - `main` is unchanged; no pull request opened.
+
+### 2026-12-07 07:13Z: Branch merged into main and pushed
+- The owner asked for a PR or a merge. The GitHub CLI (`gh`) is not installed here (`gh: command not found` in Git Bash, not on the Windows PATH), so no pull request was opened.
+- Merged locally with a merge commit: `git merge --no-ff next-run-signal-fix` → `c76c9d9` on `main`, pushed (`c277d1a..c76c9d9`). The 40 branch commits are kept as they are. The working branch was fast-forwarded to the same commit and pushed.
