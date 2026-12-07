@@ -16,7 +16,8 @@ Read `STATUS.md` first for the current state, then the latest entries of `LOG.md
 - Every change sits behind its own config flag, default off. The v5 configuration stays reproducible.
 - Decoding is constrained only to the episode format.
 - Every run records its seed, git commit and full config.
-- Change 1 uses the saturation-aware push on the whole answer (`zv_sat='answer'`: minimise −b·log(1 − P) for an answer that a whole group got wrong). It is a direct loss on answers the batch proved wrong, not a policy-gradient estimate; the owner accepted it on 2026-12-07.
+- Change 1 uses the saturation-aware push per token (`zv_sat='token'`: minimise −b·log(1 − p) for each answer token of a group that got everything wrong). It is a direct loss on answers the batch proved wrong, not a policy-gradient estimate; the owner accepted it on 2026-12-07. The whole-answer form (`'answer'`) was tried and failed: long diffuse answers have near-zero probability, so the push vanishes.
+- New arms use the add-first level order (bridge and two-digit + − before multiplication) and the stall-open rule: no coverage gain in 5M rollouts opens the next level alongside the stalled one (owner, 2026-12-07).
 - Owner decisions for run 2: no success replay; one learning rate (5e-4) for every size and arm; xs dropped; the scratchpad pilot starts automatically once phase 2 meets its success criteria; worked demonstrations are for a later, separate arm.
 
 ## REQUIRED: results page

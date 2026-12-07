@@ -86,7 +86,9 @@ COMMON = dict(
 LR_ALL = 5.0e-4
 _ALL = dict(vec_prompt=True, canonical_answers=True)
 _FIX0 = dict(_ALL, skip_signal_free=True, sched='rollouts')
-_SIGNAL = dict(_FIX0, zv_mode='neg_only', zv_sat='answer', sampler='variance', fr_weight='unsolved',
+# zv_sat='token': the whole-answer form failed five preflight runs (job 2670361a and a local run). A long,
+# diffuse answer has total probability near zero, so the push vanishes and the model stays there.
+_SIGNAL = dict(_FIX0, zv_mode='neg_only', zv_sat='token', sampler='variance', fr_weight='unsolved',
                unlock='coverage', ans_ent_scope='level', fr_stall_open=5_000_000)
 ARMS = {
     'A': dict(_ALL),                            # control: v5 algorithm and curriculum (plumbing fixes, strict answers)
@@ -104,6 +106,7 @@ VARIANTS = {
     'w4': dict(zv_sat=False, zv_weight=4.0),
     'w16': dict(zv_sat=False, zv_weight=16.0),
     'tok': dict(zv_sat='token'),                 # saturation-aware push per token (job fad2f673's 'sat')
+    'ans': dict(zv_sat='answer'),                # ... on the whole answer
     'nf': dict(ans_ent_scope='off'),             # entropy floor off
     'toknf': dict(zv_sat='token', ans_ent_scope='off'),
     'var': dict(fr_weight='variance'),           # frontier weight as first specified
