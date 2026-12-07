@@ -898,3 +898,15 @@ Entries before 08:55Z on 2026-12-06 were backfilled from the session transcript.
   - B-m seeds 0 / 1 / 2: L11 (a+-b 2d small) 56%, L9 (B5) 41%, L9 (B5) 66%; 4.41M / 4.29M / 4.50M rollouts.
   - Stuck problems 0 in every run. Job total 9,526 rollouts a second (0.57M a minute), down from 0.98M at the start as answers get longer.
 - Rates so far: B-s about 0.073M rollouts a minute (60M at about 21:00Z), B-m about 0.055M (60M at about 01:20Z on 8 December, before the 03:05Z end of RL).
+
+### 2026-12-07 08:44Z: Level evals in the job log (commit d81f130); job 2 swap blocked by a Grotto server update
+- The owner said yes to replacing the queued job 2 with a version that prints per-level accuracy mid-run.
+- Commit d81f130: `run_sweep.py` prints one `LEVELEVAL <run> tag=… step=… ro=…M n=512 | 0:acc 1:acc …` line to the job log whenever a run writes a new level eval (hourly, and at the end). 23 lines added to `run_sweep.py`; nothing else differs from the launch commit 789bc3e (`git diff --stat 789bc3e HEAD -- src`).
+  - First attempt had a broken line (a newline written inside a quoted string by my patch script: `SyntaxError: unterminated string literal`); fixed with `splitlines()`.
+  - Checked locally in overnight mode (`--runs C:s:0,D:nt:0 --rollout-budget 4000`, ARITH_SMOKE): LEVELEVAL lines appeared for both runs, periodic and final; both exited 0. Scratchpad `smk13w/`.
+- Bundle: 48,512 bytes, sha256 38031374…, file id `ff2b2e2b-a870-475d-a8ea-3d8f8ea5bcda`, uploaded to otachi.
+- **Submitting the new job 2 was refused:** `{"code":"server_update","message":"New allocations resume after the Grotto server update. Keep your original request."}`. `service_update_status`: state `draining`, `holdsNewStarts: true`, since 1796631043 (about 08:10Z on the job clock).
+  - The old job 2 (`4414424d`) is still queued, now with `waiting_reason: server-update`. **Not stopped**: it stays as the fallback until the new one is accepted.
+  - Job 1 (`f3404393`) kept running after the drain began (its 08:30Z status line is later than the drain start).
+  - Unknown: whether the update waits for job 1 to finish, and whether it will interrupt it.
+- To do when submissions reopen: submit job 2 v2 with the same args and the new bundle, then stop `4414424d`.
